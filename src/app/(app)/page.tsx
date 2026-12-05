@@ -113,7 +113,11 @@ export default function HomePage() {
           <Link href="/rooms" className="room-stage !h-[112px] block" aria-label="اتاق‌های مطالعه">
             <div className="room-overlay">
               <span className="room-title !text-[17px]">{heroRoom?.name ?? "سالن مطالعه"}</span>
-              <span className="room-presence"><span className="presence-dot" />{fa(heroRoom?.online ?? online.length)} آنلاین</span>
+              {heroRoom ? (
+                <span className="room-presence"><span className="presence-dot" />{fa(heroRoom.online)} آنلاین</span>
+              ) : (
+                <span className="room-presence"><span className="presence-dot" />اتاق شخصی</span>
+              )}
             </div>
           </Link>
           <div className="flex items-center justify-between gap-3 px-3.5 py-3">

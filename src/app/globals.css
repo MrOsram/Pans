@@ -819,7 +819,8 @@ input[type="range"] { width: 100%; height: 24px; }
   /* Compact typography */
   .m-page .h-page { font-size: 1.05rem; }
   .chip, .tag, .legend-item { font-size: 10.5px; }
-  .seg { margin-bottom: 0.5rem; padding: 3px; }
+  .seg { margin-bottom: 0.5rem; padding: 3px; flex-shrink: 0; max-width: 100%; }
+  .seg::-webkit-scrollbar { display: none; }
   .tab { padding: 0.3rem 0.65rem; font-size: 0.7rem; }
   .card-pad { padding: 0.875rem; }
   .stat-cell { padding: 0.6rem 0.7rem; gap: 0.15rem; }
