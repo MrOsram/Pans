@@ -741,10 +741,9 @@ input[type="range"] { width: 100%; height: 24px; }
 
 /* ── Bottom tab bar ── */
 .tab-bar {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
+  position: relative;
   z-index: 40;
+  flex-shrink: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -789,4 +788,48 @@ input[type="range"] { width: 100%; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .room-stage { animation: none; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   Full-screen app frame (mobile): every tab is one viewport tall,
+   pages fill the remaining height and never scroll the document.
+   ═══════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1023px) {
+  /* Page shells */
+  .m-page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .m-grow { flex: 1 1 auto !important; min-height: 0; }
+
+  /* Inner scroll (only for lists that can outgrow the screen) */
+  .m-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .m-scroll::-webkit-scrollbar { display: none; }
+
+  /* Compact typography */
+  .m-page .h-page { font-size: 1.05rem; }
+  .chip, .tag, .legend-item { font-size: 10.5px; }
+  .seg { margin-bottom: 0.5rem; padding: 3px; }
+  .tab { padding: 0.3rem 0.65rem; font-size: 0.7rem; }
+  .card-pad { padding: 0.875rem; }
+  .stat-cell { padding: 0.6rem 0.7rem; gap: 0.15rem; }
+  .stat-value { font-size: 1rem; }
+  .stat-label { font-size: 0.6875rem; }
+  .section-title { font-size: 14.5px; }
+  .timer-wrap { width: clamp(176px, min(56vw, 40dvh), 268px); height: clamp(176px, min(56vw, 40dvh), 268px); }
+  .stage-readout { font-size: clamp(2rem, 11vw, 2.75rem); }
+  .stage { gap: 1rem; }
+  .btn { height: 34px; font-size: 0.75rem; }
+  .btn-lg { height: 42px; }
+  .input { height: 36px; }
 }

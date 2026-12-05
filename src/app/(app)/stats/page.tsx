@@ -5,6 +5,11 @@ import { BarChart, Card, Donut, ErrorState, PageHeader, Progress, Skeleton, Tabs
 import { useApi } from "@/lib/client/api";
 import { dateFa, fa, minutesLabel, secondsLabel } from "@/lib/client/format";
 
+const hm = (seconds: number) => {
+  const m = Math.round(Math.max(0, seconds) / 60);
+  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
+};
+
 const DEF = {
   focus: "مجموع ثانیه‌های واقعیِ تمرکز در جلسه‌های پایان‌یافته (توقف‌ها و استراحت‌ها حساب نمی‌شوند)، به‌تفکیک روزِ محلی پایان جلسه.",
   completed: "جلسه‌ای که تا پایان زمان برنامه‌ریزی‌شده ادامه یافته است.",
@@ -36,6 +41,60 @@ export default function StatsPage() {
   const noData = !data.sessions.finished && !data.learning.cards && !data.reviews.last14;
   return (
     <>
+      {/* Mobile: one screen */}
+      <div className="m-page lg:hidden">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10.5px] text-dim">۲۸ روز اخیر</p>
+            <h1 className="tech truncate text-[19px] font-semibold leading-snug text-ink">آمار و تحلیل</h1>
+          </div>
+          <span className="chip !h-8 !border-line !bg-raised">{fa(Math.round(data.consistency.ratio * 100))}٪ ثبات</span>
+        </div>
+
+        <div className="today-strip !py-2.5">
+          <div><span className="strip-val text-accent ltr">{hm(data.focus.todaySeconds)}</span><span className="strip-lbl">امروز</span></div>
+          <div><span className="strip-val text-growth ltr">{hm(data.focus.weekSeconds)}</span><span className="strip-lbl">این هفته</span></div>
+          <div><span className="strip-val text-reward">{fa(data.sessions.completed)}</span><span className="strip-lbl">جلسه کامل</span></div>
+        </div>
+
+        <div className="m-card m-grow flex min-h-0 flex-col p-3">
+          <div className="mb-1 flex shrink-0 items-center justify-between gap-2">
+            <h2 className="section-title">زمان تمرکز</h2>
+            <div className="flex gap-1">
+              {([["daily", "۳۰ روز"], ["weekly", "۸ هفته"], ["monthly", "۶ ماه"]] as const).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}
+                  className={`chip !h-6 !px-2 !text-[10px] ${range === k ? "!border-accent/60 !bg-accent/12 !text-accent" : ""}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <div className="m-grow flex min-h-0 flex-col justify-center">
+            <BarChart data={chart} height={132} labelEvery={range === "daily" ? 5 : 1} format={(v) => fa(v)} />
+          </div>
+        </div>
+
+        <div className="m-card p-3">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <h2 className="section-title">توزیع موضوع‌ها</h2>
+            <span className="text-[10px] text-dim">۳۰ روز</span>
+          </div>
+          {!subs.length ? <p className="text-[11px] text-mute">داده‌ای ثبت نشده.</p> : (
+            <div className="space-y-1.5">
+              {subs.slice(0, 4).map((x) => (
+                <div key={x.name}>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="flex min-w-0 items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} /><span className="truncate text-ink">{x.name}</span></span>
+                    <span className="tech shrink-0 text-dim">{fa(Math.round((x.minutes / Math.max(1, totalSubj)) * 100))}٪</span>
+                  </div>
+                  <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full" style={{ width: `${(x.minutes / Math.max(1, totalSubj)) * 100}%`, background: x.color }} /></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop */}
+      <div className="hidden lg:block">
       <PageHeader title="آمار و تحلیل" sub="همه اعداد از جلسه‌ها و مرورهای واقعی ثبت‌شده در پایگاه داده محاسبه می‌شوند. روی نماد ⓘ تعریف هر شاخص را ببینید." />
       {noData && <p className="mb-5 rounded-lg border border-line bg-card p-4 text-sm text-mute">هنوز داده‌ای ثبت نشده است. پس از نخستین جلسه تمرکز یا مرور فلش‌کارت، نمودارها پر می‌شوند.</p>}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -70,6 +129,7 @@ export default function StatsPage() {
           <div className="mb-3 flex items-center justify-between"><h2 className="h-section">فعالیت مرور (۱۴ روز)</h2><div className="text-xs text-mute">{data.reviews.retention === null ? "—" : `بازیابی: ${fa(Math.round(data.reviews.retention * 100))}٪`} · موعددار: {fa(data.learning.due)}</div></div>
           <BarChart data={data.reviews.daily.map((d: any) => ({ label: dateFa(d.date, { day: "numeric" }), value: d.count }))} unit="مرور" color="var(--color-growth)" height={110} labelEvery={2} format={(v) => fa(v)} />
         </Card>
+      </div>
       </div>
     </>
   );

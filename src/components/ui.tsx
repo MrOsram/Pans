@@ -84,10 +84,10 @@ export function Progress({ value, tone = "accent", label }: { value: number; ton
 }
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 max-lg:mb-2 max-lg:gap-2">
       <div className="min-w-0">
-        <h1 className="h-page">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-xs text-mute">{sub}</p>}
+        <h1 className="h-page max-lg:text-[19px] max-lg:leading-snug">{title}</h1>
+        {sub && <p className="mt-1 max-w-2xl text-xs text-mute max-lg:hidden">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

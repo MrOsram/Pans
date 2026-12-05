@@ -99,8 +99,8 @@ function NotificationBell({ compact }: { compact?: boolean }) {
   const { data, reload } = useApi<{ items: { id: string; title: string; body: string; link: string | null; readAt: string | null; createdAt: string }[] }>("/notifications");
   return (
     <Dropdown label="اعلان‌ها" align="end" panelClass="!w-80 max-w-[calc(100vw-2rem)]" trigger={
-      <span className={compact ? "m-icon-btn relative" : "icon-btn"} onClick={() => { void reload(); }}>
-        <Icon name="bell" size={compact ? 18 : 18} />
+      <span className={compact ? "m-icon-btn relative !h-9 !w-9" : "icon-btn"} onClick={() => { void reload(); }}>
+        <Icon name="bell" size={compact ? 16 : 18} />
         {me.unread > 0 && <span className="num absolute -left-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-bad px-1 text-[10px] font-bold text-bg">{fa(me.unread)}</span>}
       </span>}>
       {(close) => (
@@ -139,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const moreItems = NAV.filter((n) => !n.mobile);
 
   return (
-    <div className="relative min-h-dvh app-canvas">
+    <div className="relative flex h-dvh flex-col overflow-hidden app-canvas lg:block lg:h-auto lg:min-h-dvh lg:overflow-visible">
       <div className="app-ambient hidden lg:block" aria-hidden="true" />
 
       {/* Desktop sidebar — fixed, right side (RTL) */}
@@ -188,18 +188,18 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main */}
-      <div className="dot-grid relative z-10 lg:pr-[224px]">
-        <header className="sticky top-0 z-30 border-b border-line/70 bg-[#090f1a]/80 backdrop-blur-xl">
+      <div className="dot-grid relative z-10 flex min-h-0 flex-1 flex-col lg:block lg:min-h-dvh lg:pr-[224px]">
+        <header className="z-30 shrink-0 border-b border-line/70 bg-[#090f1a]/80 backdrop-blur-xl lg:sticky lg:top-0">
           {/* Mobile top app bar */}
           <div className="app-topbar lg:hidden">
             <BrandLockup size={30} />
             <div className="flex items-center gap-2">
-              <span className="streak-pill" title="رشته مطالعه پیوسته">
-                <Icon name="flame" size={14} />
+              <span className="streak-pill !h-8 !px-2.5 !text-[12px]" title="رشته مطالعه پیوسته">
+                <Icon name="flame" size={13} />
                 <span className="ltr">{fa(me.user.streak)}d</span>
               </span>
+              <Link href="/focus" className="m-icon-btn !h-9 !w-9" aria-label="شروع جلسه تمرکز"><Icon name="plus" size={17} /></Link>
               <NotificationBell compact />
-              <Link href="/focus" className="m-icon-btn" aria-label="شروع جلسه تمرکز"><Icon name="plus" size={19} /></Link>
             </div>
           </div>
 
@@ -233,8 +233,8 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-2 lg:px-7 lg:pb-8 lg:pt-5" key={path}>
-          <div className="anim-up">{children}</div>
+        <main className="m-scroll min-h-0 flex-1 px-3 pb-1 pt-1.5 lg:mx-auto lg:w-full lg:max-w-[1400px] lg:flex-none lg:px-7 lg:pb-8 lg:pt-5" key={path}>
+          <div className="anim-up flex h-full min-h-0 flex-col lg:block lg:h-auto">{children}</div>
         </main>
       </div>
 
