@@ -34,12 +34,10 @@ function AuthForm() {
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-1/4 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -left-16 bottom-10 h-80 w-80 rounded-full bg-growth/10 blur-3xl" />
         <div className="relative flex items-center gap-2.5">
-          <span className="brand-mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.8 2.6 2.8 14.4 0 17M12 3.5c-2.8 2.6-2.8 14.4 0 17" />
-            </svg>
-          </span>
-          <span className="tech text-xl font-bold tracking-wide">La<span className="text-accent">La</span>Moz</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" className="text-ink" aria-hidden="true">
+            <path d="M4 18h5v-5h5V8h6" />
+          </svg>
+          <span className="tech text-lg font-medium tracking-[0.04em]">LaLaMoz</span>
         </div>
         <div className="relative max-w-md">
           <p className="tech mb-3 text-[10px] tracking-[0.2em] text-dim">VIRTUAL STUDY WORLD</p>
@@ -71,12 +69,10 @@ function AuthForm() {
       <section className="relative flex items-center justify-center p-6">
         <div className="w-full max-w-[400px]">
           <div className="mb-5 flex items-center gap-2.5 lg:hidden">
-            <span className="brand-mark">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.8 2.6 2.8 14.4 0 17M12 3.5c-2.8 2.6-2.8 14.4 0 17" />
-              </svg>
-            </span>
-            <span className="tech text-xl font-bold">La<span className="text-accent">La</span>Moz</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" className="text-ink" aria-hidden="true">
+              <path d="M4 18h5v-5h5V8h6" />
+            </svg>
+            <span className="tech text-lg font-medium tracking-[0.04em]">LaLaMoz</span>
             </div>
           <form onSubmit={submit} className="card space-y-4 p-6 sm:p-7" noValidate>
             <div>

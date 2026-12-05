@@ -1,9 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Icon } from "@/components/icons";
-import { Badge, Button, Card, Empty, ErrorState, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorState, Field, Modal, Skeleton, Tabs, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
+import { roomHref } from "@/lib/client/static-mode";
 import { clock, dateFa, fa, secondsLabel, timeFa } from "@/lib/client/format";
 
 interface Sess { id: string; kind: "focus" | "break"; mode: string; status: "running" | "paused" | "completed" | "stopped"; plannedSeconds: number | null; intention: string; subjectId: string | null; topicId: string | null; taskId: string | null; elapsedMs: number; focusSeconds: number }
@@ -13,15 +15,21 @@ interface Preset { id: string; name: string; mode: string; focusMinutes: number;
 interface Hist { id: string; kind: string; mode: string; status: string; plannedSeconds: number | null; focusSeconds: number; intention: string; startedAt: string; xp: number; coins: number; subject: string | null; topic: string | null }
 type Mode = "pomodoro" | "stopwatch" | "countdown" | "custom";
 const MODES: { key: Mode; label: string }[] = [{ key: "pomodoro", label: "پومودورو" }, { key: "stopwatch", label: "کرنومتر" }, { key: "countdown", label: "شمارش معکوس" }, { key: "custom", label: "سفارشی" }];
+const SOUNDS = [{ key: "none", label: "خاموش" }, { key: "rain", label: "باران" }, { key: "library", label: "کتابخانه" }, { key: "wind", label: "باد" }];
+const RING_R = 154;
+const RING_C = 2 * Math.PI * RING_R;
 
 export default function FocusPage() {
-  const { me, refresh } = useApp();
+  const { me, refresh, audio } = useApp();
   const toast = useToast();
   const active = useApi<{ session: Sess | null }>("/focus/active");
   const subjects = useApi<{ items: Subject[] }>("/subjects");
   const tasks = useApi<{ items: Task[] }>("/tasks");
   const presets = useApi<{ items: Preset[] }>("/focus/presets");
   const hist = useApi<{ items: Hist[] }>("/focus/history?limit=30");
+  const plan = useApi<{ today: number; items: { weekday: number; minutes: number }[] }>("/plan");
+  const stats = useApi<any>("/stats", { interval: 30000 });
+  const friends = useApi<{ friends: any[] }>("/friends", { interval: 20000 });
 
   const [sess, setSess] = useState<Sess | null>(null);
   const recvAt = useRef(0);
@@ -50,7 +58,7 @@ export default function FocusPage() {
   const elapsedMs = sess ? sess.elapsedMs + (sess.status === "running" ? now - recvAt.current : 0) : 0;
   const planned = sess?.plannedSeconds ?? null;
   const remaining = planned ? Math.max(0, planned - elapsedMs / 1000) : null;
-  const shown = planned ? remaining! : elapsedMs / 1000;
+  const shown = sess ? (planned ? remaining! : elapsedMs / 1000) : minutes * 60;
 
   const finish = useCallback(async (reason: "complete" | "stop") => {
     if (finishing.current) return;
@@ -60,14 +68,14 @@ export default function FocusPage() {
       adopt(null);
       if (r.session.kind === "focus") setResult({ s: r.session, reward: r.reward });
       else toast("استراحت تمام شد.", "ok");
-      void hist.reload(); void refresh(); void tasks.reload();
+      void hist.reload(); void refresh(); void tasks.reload(); void stats.reload();
     } catch (e) {
       finishing.current = false;
       const msg = (e as Error).message;
       if (reason === "complete" && msg.includes("هنوز")) setTimeout(() => void finish("complete"), 1200);
       else { toast(msg, "bad"); const a = await api<{ session: Sess | null }>("/focus/active"); adopt(a.session); }
     }
-  }, [adopt, hist, refresh, tasks, toast]);
+  }, [adopt, hist, refresh, tasks, toast, stats]);
 
   useEffect(() => { if (sess?.status === "running" && remaining === 0) void finish("complete"); }, [remaining, sess?.status, finish]);
   useEffect(() => {
@@ -105,9 +113,18 @@ export default function FocusPage() {
   const sub = subjects.data?.items.find((s) => s.id === subjectId);
   const openTasks = (tasks.data?.items ?? []).filter((t) => !t.done);
   const loading = active.loading || subjects.loading;
-  const R = 120, C = 2 * Math.PI * R;
   const frac = planned ? Math.min(1, elapsedMs / 1000 / planned) : 0;
   const subjName = useMemo(() => subjects.data?.items.find((s) => s.id === sess?.subjectId)?.name, [subjects.data, sess]);
+  const topicName = useMemo(() => subjects.data?.items.flatMap((s) => s.topics).find((t) => t.id === sess?.topicId)?.name, [subjects.data, sess]);
+  const modeLabel = MODES.find((m) => m.key === (sess?.mode ?? mode))?.label ?? "تمرکز";
+  const plannedMinutes = planned ? Math.round(planned / 60) : minutes;
+
+  const todayPlanMinutes = (plan.data?.items ?? []).filter((p) => p.weekday === plan.data!.today).reduce((a, p) => a + p.minutes, 0) || 120;
+  const weekPlanMinutes = (plan.data?.items ?? []).reduce((a, p) => a + p.minutes, 0) || 600;
+  const dayPct = Math.min(1, (stats.data?.focus.todaySeconds ?? 0) / 60 / todayPlanMinutes);
+  const weekPct = Math.min(1, (stats.data?.focus.weekSeconds ?? 0) / 60 / weekPlanMinutes);
+  const onlineFriends = (friends.data?.friends ?? []).filter((f) => f.online).slice(0, 3);
+  const todayHist = (hist.data?.items ?? []).filter((h) => new Date(h.startedAt).toDateString() === new Date().toDateString()).slice(0, 3);
 
   const savePreset = async () => {
     try {
@@ -116,52 +133,88 @@ export default function FocusPage() {
     } catch (e) { toast((e as Error).message, "bad"); }
   };
 
+  const setAmbience = (key: string) => {
+    void audio.arm().then(() => audio.setMix({ ambience: key }));
+  };
+
   if (active.error) return <ErrorState message={active.error} retry={active.reload} />;
 
   return (
     <>
-      <PageHeader title="مرکز تمرکز" sub="زمان با ساعت سرور اندازه‌گیری می‌شود؛ با رفرش یا قطع اتصال، جلسه‌تان حفظ می‌شود. فقط زمان واقعی تمرکز ثبت می‌شود." />
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-5">
-          {loading ? <Skeleton className="h-96" /> : sess ? (
-            <Card className="flex flex-col items-center gap-5 !py-8">
-              <div className="flex items-center gap-2">
-                <Badge tone={sess.kind === "break" ? "ok" : "accent"}>{sess.kind === "break" ? "استراحت" : MODES.find((m) => m.key === sess.mode)?.label}</Badge>
-                {sess.status === "paused" && <Badge tone="reward">متوقف‌شده</Badge>}
-              </div>
-              <div className="relative grid place-items-center">
-                <div aria-hidden="true" className={`pointer-events-none absolute h-56 w-56 rounded-full blur-3xl ${sess.kind === "break" ? "bg-ok/12" : "bg-accent/12"}`} />
-                <svg width="280" height="280" viewBox="0 0 280 280" className="-rotate-90 drop-shadow-[0_0_14px_rgba(124,199,238,.3)]" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="dial-grad" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="var(--color-accent)" />
-                      <stop offset="100%" stopColor="var(--color-growth)" />
-                    </linearGradient>
-                    <linearGradient id="dial-grad-break" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="var(--color-ok)" />
-                      <stop offset="100%" stopColor="var(--color-accent)" />
-                    </linearGradient>
-                  </defs>
-                  <circle cx="140" cy="140" r="134" fill="none" stroke="var(--color-line-strong)" strokeWidth="1" strokeDasharray="2 9" />
-                  <circle cx="140" cy="140" r={R} fill="none" stroke="var(--color-input)" strokeWidth="7" />
-                  {planned && <circle cx="140" cy="140" r={R} fill="none" stroke={`url(#${sess.kind === "break" ? "dial-grad-break" : "dial-grad"})`} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} className="transition-[stroke-dashoffset] duration-700 ease-linear" />}
+      <p className="mb-4 text-[11px] leading-relaxed text-dim">زمان با ساعت سرور اندازه‌گیری می‌شود؛ با رفرش یا قطع اتصال، جلسه‌تان حفظ می‌شود. فقط زمان واقعی تمرکز ثبت می‌شود.</p>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_348px]">
+        {/* Timer stage */}
+        <section className="stage min-w-0" aria-label="تایمر تمرکز">
+          {loading ? <Skeleton className="h-[420px] w-full max-w-xl rounded-[16px]" /> : (
+            <>
+              <button type="button" className="context-bar" onClick={() => document.getElementById("focus-setup")?.scrollIntoView({ behavior: "smooth", block: "center" })} title="تنظیم موضوع و مدت جلسه">
+                <span className="ctx-item"><Icon name="book" size={14} className="text-reward" />{sess ? (subjName ?? "بدون موضوع") : (sub?.name ?? "بدون موضوع")}</span>
+                <span className="ctx-sep">·</span>
+                <span className="ctx-item min-w-0 truncate"><Icon name="timer" size={14} className="text-accent" />{topicName ?? modeLabel}</span>
+                <span className="ctx-xp ltr">+{fa(plannedMinutes)} XP</span>
+              </button>
+
+              <div className="timer-wrap" role="timer" aria-live="off">
+                <svg className="timer-svg" viewBox="0 0 340 340" aria-hidden="true">
+                  <circle className="ring-track" cx="170" cy="170" r={RING_R} />
+                  <circle
+                    className="ring-progress" cx="170" cy="170" r={RING_R}
+                    strokeDasharray={RING_C} strokeDashoffset={RING_C * (1 - frac)}
+                    style={sess?.kind === "break" ? { stroke: "var(--color-ok)" } : undefined}
+                  />
+                  <g transform={`rotate(${frac * 360} 170 170)`}>
+                    <circle cx="324" cy="170" r="6" className="ring-knob" style={sess?.kind === "break" ? { fill: "var(--color-ok)" } : undefined} />
+                    <circle cx="324" cy="170" r="2.5" fill="var(--color-bg)" />
+                  </g>
                 </svg>
-                <div className="absolute text-center">
-                  <p className="tech ltr text-6xl font-semibold tabular-nums" role="timer" aria-live="off">{clock(shown)}</p>
-                  <p className="mt-1 text-xs text-dim">{planned ? `از ${fa(Math.round(planned / 60))} دقیقه` : "زمان سپری‌شده"}</p>
+                <div className="relative z-[2] flex flex-col items-center gap-2 px-6 text-center">
+                  <span className="timer-phase">{sess ? (sess.kind === "break" ? "استراحت" : sess.status === "paused" ? "متوقف" : "تمرکز") : "آماده"}</span>
+                  <p className="stage-readout ltr">{clock(shown)}</p>
+                  <div className="timer-cycle">
+                    <span>{sess ? `${modeLabel} · ${sess.kind === "break" ? "استراحت" : `${fa(plannedMinutes)} دقیقه`}` : "پومودورو · ۲۵ دقیقه"}</span>
+                    {sess?.mode === "pomodoro" && (
+                      <span className="cycle-dots" aria-hidden="true">
+                        {Array.from({ length: pc.cycles }, (_, i) => (
+                          <span key={i} className={`cycle-dot ${i < todayDone % pc.cycles ? "done" : i === todayDone % pc.cycles ? "current" : ""}`} />
+                        ))}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-              {sess.intention && <p className="max-w-md text-center text-lg">«{sess.intention}»</p>}
-              {subjName && <p className="text-sm text-mute">{subjName}</p>}
-              <div className="flex flex-wrap justify-center gap-2">
-                {sess.status === "running" ? <Button icon="pause" size="lg" onClick={() => act("pause")}>توقف</Button> : <Button variant="primary" icon="play" size="lg" onClick={() => act("resume")}>ادامه</Button>}
-                <Button variant="reward" icon="check" size="lg" onClick={() => finish(sess.kind === "break" ? "stop" : "stop")}>{sess.kind === "break" ? "پایان استراحت" : "پایان و ثبت"}</Button>
-                <Button variant="danger" icon="reset" size="lg" onClick={() => { if (confirm("جلسه بدون ثبت حذف شود؟")) void act("reset"); }}>بازنشانی</Button>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {sess ? (
+                  <>
+                    <button type="button" className="btn-circle" aria-label="بازنشانی جلسه" title="بازنشانی" onClick={() => { if (confirm("جلسه بدون ثبت حذف شود؟")) void act("reset"); }}><Icon name="reset" size={17} /></button>
+                    {sess.status === "running"
+                      ? <Button className="running !h-[46px] !rounded-full !px-7" icon="pause" onClick={() => act("pause")}>توقف</Button>
+                      : <Button variant="primary" className="!h-[46px] !rounded-full !px-7" icon="play" onClick={() => act("resume")}>ادامه</Button>}
+                    <button type="button" className="btn-circle" aria-label="پایان و ثبت جلسه" title="پایان و ثبت" onClick={() => finish("stop")}><Icon name="check" size={17} /></button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="btn-circle" aria-label="تراز کردن تنظیمات" onClick={() => document.getElementById("focus-setup")?.scrollIntoView({ behavior: "smooth", block: "center" })}><Icon name="gear" size={17} /></button>
+                    <Button variant="primary" className="!h-[46px] !rounded-full !px-7" icon="play" loading={busy} onClick={() => start()}>شروع تمرکز</Button>
+                    <button type="button" className="btn-circle" aria-label="ذخیره پریست" title="ذخیره پریست" onClick={() => setPresetOpen(true)}><Icon name="plus" size={17} /></button>
+                  </>
+                )}
               </div>
-              <p className="hint max-w-sm text-center">زمان‌های توقف شمرده نمی‌شوند. پاداش از مدت واقعی تمرکز محاسبه می‌شود، نه مدت برنامه‌ریزی‌شده.</p>
-            </Card>
-          ) : (
-            <Card className="space-y-5">
+
+              <div className="ambient-bar">
+                <span className="flex items-center gap-1.5 px-1.5 text-[11.5px] text-dim"><Icon name="volume" size={14} />صدا</span>
+                {SOUNDS.map((s) => (
+                  <button key={s.key} type="button" aria-pressed={audio.mix.ambience === s.key} className={`sound-pill ${audio.mix.ambience === s.key ? "active" : ""}`} onClick={() => setAmbience(s.key)}>{s.label}</button>
+                ))}
+                <input type="range" className="vol-slider" min={0} max={1} step={0.05} value={audio.mix.ambienceVolume} onChange={(e) => audio.setMix({ ambienceVolume: Number(e.target.value) })} aria-label="بلندی صدای محیط" />
+              </div>
+            </>
+          )}
+
+          {!loading && !sess && (
+            <Card className="w-full max-w-3xl" >
+              <div id="focus-setup" className="scroll-mt-24" />
               <Tabs tabs={MODES} value={mode} onChange={setMode} />
               <div className="grid gap-4 sm:grid-cols-2">
                 {mode !== "stopwatch" && (
@@ -188,49 +241,130 @@ export default function FocusPage() {
                   </select>
                 </Field>
               </div>
-              <Field label="هدف این جلسه" hint="مثال: حل ۱۰ مسئله از مبحث مشتق">
+              <Field label="هدف این جلسه" hint="مثال: حل ۱۰ مسئله از مبحث مشتق" className="mt-4">
                 <input className="input" maxLength={160} value={intention} onChange={(e) => setIntention(e.target.value)} placeholder="در این جلسه دقیقاً چه کاری انجام می‌دهید؟" />
               </Field>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="primary" size="lg" icon="play" loading={busy} onClick={() => start()}>شروع جلسه</Button>
-                {mode !== "stopwatch" && <Button variant="ghost" size="lg" onClick={() => setPresetOpen(true)}>ذخیره به‌عنوان پریست</Button>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button variant="primary" icon="play" loading={busy} onClick={() => start()}>شروع جلسه</Button>
+                {mode !== "stopwatch" && <Button variant="ghost" onClick={() => setPresetOpen(true)}>ذخیره به‌عنوان پریست</Button>}
               </div>
             </Card>
           )}
+        </section>
+
+        {/* Side panel */}
+        <aside className="min-w-0 space-y-4">
+          <Card>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="h-section">اهداف مطالعه</h2>
+              <span className="tag !bg-reward/12 !text-reward">{fa(Math.round(dayPct * 100))}٪ امروز</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="mini-ring">
+                <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true">
+                  <circle cx="30" cy="30" r="25" fill="none" stroke="var(--color-raised)" strokeWidth="4" />
+                  <circle cx="30" cy="30" r="25" fill="none" stroke="var(--color-reward)" strokeWidth="4" strokeLinecap="round" strokeDasharray={157.08} strokeDashoffset={157.08 * (1 - dayPct)} />
+                </svg>
+                <span className="mini-ring-val">{fa(Math.round(dayPct * 100))}٪</span>
+              </span>
+              <div className="min-w-0">
+                <p className="tech text-lg font-semibold text-ink" dir="rtl">{secondsLabel(stats.data?.focus.todaySeconds ?? 0)}</p>
+                <p className="text-[11px] text-dim">از هدف {fa(todayPlanMinutes)} دقیقه‌ای امروز</p>
+              </div>
+            </div>
+            <div className="mt-3.5">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] text-mute">
+                <span>هدف هفته</span>
+                <span className="tech ltr">{fa(Math.round((stats.data?.focus.weekSeconds ?? 0) / 60))}m / {fa(weekPlanMinutes)}m</span>
+              </div>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${weekPct * 100}%` }} /></div>
+            </div>
+          </Card>
 
           <Card>
-            <h2 className="h-section mb-3">تاریخچه جلسه‌ها</h2>
-            {hist.loading ? <Skeleton className="h-32" /> : !hist.data?.items.length ? (
-              <Empty icon="clock" title="هنوز جلسه‌ای ثبت نشده" text="نخستین جلسه خود را شروع کنید؛ هر جلسه با مدت واقعی‌اش اینجا ثبت می‌شود." />
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="h-section">اتاق گروهی</h2>
+              <span className="flex items-center gap-1.5 text-[10.5px] text-accent"><span className="status-dot accent" />حضور زنده</span>
+            </div>
+            {friends.loading ? <Skeleton className="h-16" /> : !onlineFriends.length ? (
+              <p className="text-xs text-mute">اکنون دوستی در اتاقی نیست. یک اتاق بسازید و هم‌زمان مطالعه کنید.</p>
             ) : (
-              <ul className="divide-y divide-line">
-                {hist.data.items.map((h) => (
-                  <li key={h.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{h.intention || (h.kind === "break" ? "استراحت" : "جلسه تمرکز")}</p>
-                      <p className="text-xs text-dim">{dateFa(h.startedAt)} · {timeFa(h.startedAt)}{h.subject ? ` · ${h.subject}` : ""}{h.topic ? ` / ${h.topic}` : ""}</p>
+              <div className="divide-y divide-line">
+                {onlineFriends.map((f) => (
+                  <div key={f.id} className="group-row">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className={`status-dot ${f.room ? "" : "opacity-50"}`} />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">{f.displayName}</p>
+                        <p className="truncate text-[10.5px] text-dim">{f.room?.name ?? "آنلاین"}</p>
+                      </div>
                     </div>
-                    <div className="shrink-0 text-end">
-                      <p className="num text-sm">{secondsLabel(h.focusSeconds)}</p>
-                      <p className="text-xs text-dim">{h.kind === "break" ? "استراحت" : h.status === "completed" ? "کامل" : "زودتر پایان یافت"}{h.xp > 0 && <span className="text-growth"> · +{fa(h.xp)} امتیاز</span>}</p>
-                    </div>
-                  </li>
+                    {f.room ? <Link href={roomHref(f.room.id)} className="text-[11px] text-accent">پیوستن</Link> : <span className="tech text-[11px] text-dim">—</span>}
+                  </div>
                 ))}
-              </ul>
+              </div>
+            )}
+            <Link href="/rooms" className="btn btn-sm mt-3 w-full"><Icon name="door" size={14} />همه اتاق‌ها</Link>
+          </Card>
+
+          <Card>
+            <div className="mb-1.5 flex items-center justify-between">
+              <h2 className="h-section">جلسات امروز</h2>
+              <Link href="/stats" className="text-[11px] text-accent">جزئیات</Link>
+            </div>
+            {hist.loading ? <Skeleton className="h-16" /> : !todayHist.length ? (
+              <p className="text-xs text-mute">هنوز جلسه‌ای امروز ثبت نشده است.</p>
+            ) : (
+              <div>
+                {todayHist.map((h) => (
+                  <div key={h.id} className="history-row">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{h.subject ?? h.intention ?? "جلسه تمرکز"}</p>
+                      <p className="tech text-[10.5px] text-dim ltr">{timeFa(h.startedAt)} · {secondsLabel(h.focusSeconds)}</p>
+                    </div>
+                    {h.xp > 0 && <span className="tech shrink-0 rounded-md bg-reward/12 px-1.5 py-0.5 text-[10px] text-reward">+{fa(h.xp)} XP</span>}
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
-        </div>
+        </aside>
+      </div>
 
-        <aside className="space-y-5">
+      {/* History + presets + tasks */}
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_348px]">
+        <Card>
+          <h2 className="h-section mb-2">تاریخچه جلسه‌ها</h2>
+          {hist.loading ? <Skeleton className="h-32" /> : !hist.data?.items.length ? (
+            <Empty icon="clock" title="هنوز جلسه‌ای ثبت نشده" text="نخستین جلسه خود را شروع کنید؛ هر جلسه با مدت واقعی‌اش اینجا ثبت می‌شود." />
+          ) : (
+            <ul className="divide-y divide-line">
+              {hist.data.items.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-medium">{h.intention || (h.kind === "break" ? "استراحت" : "جلسه تمرکز")}</p>
+                    <p className="text-[11px] text-dim">{dateFa(h.startedAt)} · {timeFa(h.startedAt)}{h.subject ? ` · ${h.subject}` : ""}{h.topic ? ` / ${h.topic}` : ""}</p>
+                  </div>
+                  <div className="shrink-0 text-end">
+                    <p className="num text-[13px]">{secondsLabel(h.focusSeconds)}</p>
+                    <p className="text-[10.5px] text-dim">{h.kind === "break" ? "استراحت" : h.status === "completed" ? "کامل" : "زودتر پایان یافت"}{h.xp > 0 && <span className="text-growth"> · +{fa(h.xp)}</span>}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <div className="space-y-5">
           <Card>
             <h2 className="h-section mb-3">پریست‌ها</h2>
-            {!presets.data?.items.length ? <p className="text-sm text-mute">پریستی ندارید. تنظیمات دلخواه را ذخیره کنید.</p> : (
+            {!presets.data?.items.length ? <p className="text-xs text-mute">پریستی ندارید. تنظیمات دلخواه را ذخیره کنید.</p> : (
               <ul className="space-y-1.5">
                 {presets.data.items.map((p) => (
                   <li key={p.id} className="flex items-center gap-1">
-                    <button className="flex-1 rounded-md border border-line px-3 py-2 text-start text-sm hover:border-accent/50 disabled:opacity-50" disabled={!!sess}
+                    <button className="flex-1 rounded-[10px] border border-line px-3 py-2 text-start text-xs hover:border-accent/50 disabled:opacity-50" disabled={!!sess}
                       onClick={() => { setMode(p.mode as Mode); setTimeout(() => setMinutes(p.focusMinutes), 0); }}>
-                      {p.name} <span className="num text-xs text-dim">· {fa(p.focusMinutes)} دقیقه</span>
+                      {p.name} <span className="num text-[10.5px] text-dim">· {fa(p.focusMinutes)} دقیقه</span>
                     </button>
                     <Button variant="ghost" size="sm" icon="trash" aria-label="حذف پریست" onClick={async () => { await api(`/focus/presets/${p.id}`, { method: "DELETE" }); void presets.reload(); }} />
                   </li>
@@ -242,7 +376,7 @@ export default function FocusPage() {
             <h2 className="h-section mb-2">وظایف</h2>
             <TaskList tasks={tasks.data?.items ?? []} reload={tasks.reload} />
           </Card>
-        </aside>
+        </div>
       </div>
 
       <Modal open={presetOpen} onClose={() => setPresetOpen(false)} title="ذخیره پریست" footer={<><Button variant="primary" onClick={savePreset}>ذخیره</Button><Button variant="ghost" onClick={() => setPresetOpen(false)}>انصراف</Button></>}>
@@ -280,14 +414,14 @@ function TaskList({ tasks, reload }: { tasks: Task[]; reload: () => Promise<void
   };
   return (
     <div>
-      <form onSubmit={add} className="mb-3 flex gap-2"><input className="input !min-h-9" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="وظیفه جدید" aria-label="وظیفه جدید" /><Button size="sm" icon="plus" type="submit" aria-label="افزودن" /></form>
-      {!tasks.length ? <p className="text-sm text-mute">وظیفه‌ای ندارید.</p> : (
+      <form onSubmit={add} className="mb-3 flex gap-2"><input className="input !h-9" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="وظیفه جدید" aria-label="وظیفه جدید" /><Button size="sm" icon="plus" type="submit" aria-label="افزودن" /></form>
+      {!tasks.length ? <p className="text-xs text-mute">وظیفه‌ای ندارید.</p> : (
         <ul className="space-y-1">
           {tasks.map((t) => (
             <li key={t.id} className="flex items-center gap-2">
               <button role="checkbox" aria-checked={t.done} aria-label={t.title} className={`grid h-5 w-5 shrink-0 place-items-center rounded border ${t.done ? "border-ok bg-ok/20 text-ok" : "border-line-strong"}`}
-                onClick={async () => { await api(`/tasks/${t.id}`, { method: "PATCH", body: { done: !t.done } }); await reload(); }}>{t.done && <Icon name="check" size={14} />}</button>
-              <span className={`flex-1 truncate text-sm ${t.done ? "text-dim line-through" : ""}`}>{t.title}</span>
+                onClick={async () => { await api(`/tasks/${t.id}`, { method: "PATCH", body: { done: !t.done } }); await reload(); }}>{t.done && <Icon name="check" size={13} />}</button>
+              <span className={`flex-1 truncate text-xs ${t.done ? "text-dim line-through" : ""}`}>{t.title}</span>
               <Button variant="ghost" size="sm" icon="x" aria-label="حذف" onClick={async () => { await api(`/tasks/${t.id}`, { method: "DELETE" }); await reload(); }} />
             </li>
           ))}
