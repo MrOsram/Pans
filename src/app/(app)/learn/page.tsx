@@ -1,5 +1,6 @@
 "use client";
-import { Suspense, useState } from "react";
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/app-provider";
 import { Icon } from "@/components/icons";
@@ -9,7 +10,7 @@ import { dateFa, fa } from "@/lib/client/format";
 import { CLOTH_COLORS, WEEKDAYS_FA } from "@/lib/shared/catalog";
 
 type Subj = { id: string; name: string; color: string; focusMinutes: number; cards: number; topics: { id: string; name: string; difficult: boolean; needsReview: boolean; understanding: number }[] };
-type TabKey = "review" | "cards" | "subjects" | "goals" | "plan" | "notes";
+type TabKey = "plan" | "review" | "cards" | "subjects" | "goals" | "notes";
 const useSubjects = () => useApi<{ items: Subj[] }>("/subjects");
 
 function SubjectSelect({ subjects, value, onChange, label = "موضوع" }: { subjects: Subj[]; value: string; onChange: (v: string) => void; label?: string }) {
@@ -164,26 +165,326 @@ function Goals() {
   );
 }
 
-/* ───────── Weekly plan ───────── */
-function Plan() {
+/* ───────── Study plan workspace (reference: Learning & Study Planning) ───────── */
+const DAY_SHORT = ["شن", "یک", "دو", "سه", "چه", "پن", "جم"];
+interface PlanRow { id: string; weekday: number; subject: string | null; color: string | null; minutes: number; doneMinutes: number | null; note: string }
+
+function LiveTimer({ s }: { s: { status: string; plannedSeconds: number | null; elapsedMs: number } }) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (s.status !== "running") return;
+    const t = setInterval(() => setTick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [s.status]);
+  const left = s.plannedSeconds ? Math.max(0, s.plannedSeconds - s.elapsedMs / 1000 - tick) : s.elapsedMs / 1000 + tick;
+  const mmss = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
+  return <p className="timer-readout ltr" role="timer" aria-live="off">{mmss}</p>;
+}
+
+function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
+  const { me } = useApp();
   const toast = useToast();
   const subs = useSubjects();
-  const plan = useApi<{ today: number; items: any[] }>("/plan");
-  const [f, setF] = useState({ weekday: 0, subjectId: "", minutes: 60, note: "" });
-  const add = async () => { try { await api("/plan", { body: { ...f, subjectId: f.subjectId || null } }); setF({ ...f, note: "" }); await plan.reload(); } catch (e) { toast((e as Error).message, "bad"); } };
+  const plan = useApi<{ today: number; items: PlanRow[] }>("/plan", { interval: 60000 });
+  const stats = useApi<any>("/stats", { interval: 60000 });
+  const active = useApi<{ session: { id: string; kind: string; status: string; plannedSeconds: number | null; elapsedMs: number; intention: string } | null }>("/focus/active", { interval: 20000 });
+  const [picked, setPicked] = useState<number | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [draft, setDraft] = useState({ note: "", subjectId: "", minutes: 25 });
+  const [busy, setBusy] = useState(false);
+
+  const today = plan.data?.today ?? 0;
+  const day = picked ?? today;
+  const items = plan.data?.items ?? [];
+  const subjects = subs.data?.items ?? [];
+  const dayItems = items.filter((p) => p.weekday === day);
+  const dayMinutes = dayItems.reduce((a, p) => a + p.minutes, 0);
+  const dayDone = dayItems.reduce((a, p) => a + Math.min(p.minutes, p.doneMinutes ?? 0), 0);
+  const weekMinutes = items.reduce((a, p) => a + p.minutes, 0);
+  const weekDone = items.reduce((a, p) => a + Math.min(p.minutes, p.doneMinutes ?? 0), 0);
+  const legend = [...new Map(items.map((p) => [p.subject ?? "عمومی", p.color ?? "var(--color-accent)"])).entries()].slice(0, 5);
+  const dates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + (i - today));
+    return d;
+  });
+  const session = active.data?.session ?? null;
+
+  const add = async (auto?: { weekday: number; minutes: number; subjectId: string; note: string }) => {
+    const body = auto ?? { weekday: day, minutes: draft.minutes, subjectId: draft.subjectId || "", note: draft.note.trim() };
+    if (!auto && !body.note && !body.subjectId) { toast("عنوان یا موضوع جلسه را مشخص کنید.", "bad"); return; }
+    setBusy(true);
+    try {
+      await api("/plan", { body: { weekday: body.weekday, minutes: body.minutes, subjectId: body.subjectId || null, note: body.note } });
+      if (!auto) setDraft({ ...draft, note: "" });
+      await plan.reload();
+      toast("جلسه به برنامه اضافه شد.", "ok");
+    } catch (e) { toast((e as Error).message, "bad"); }
+    setBusy(false);
+  };
+  const remove = async (id: string) => {
+    try { await api(`/plan/${id}`, { method: "DELETE" }); await plan.reload(); } catch (e) { toast((e as Error).message, "bad"); }
+  };
+
+  /* Rule-based planner hint — transparent, no hidden model. */
+  const hint = useMemo(() => {
+    const due = me.dueCards;
+    const emptyDay = [1, 2, 3, 4, 5, 6].map((d) => (today + d) % 7).find((d) => !items.some((p) => p.weekday === d));
+    if (due > 0) {
+      const target = [...subjects].sort((a, b) => b.cards - a.cards)[0];
+      return {
+        tag: "مرور فاصله‌دار",
+        title: `${fa(due)} کارت امروز موعد مرور دارند`,
+        body: target ? `بر اساس الگوریتم SM-2، تثبیت حافظه برای «${target.name}» فردا گران‌تر تمام می‌شود. یک جلسه ۲۵ دقیقه‌ای مرور فعال امروز اضافه کنیم؟` : "یک جلسه ۲۵ دقیقه‌ای مرور فعال امروز اضافه کنیم؟",
+        subjectId: target?.id ?? "",
+        onApply: () => add({ weekday: today, minutes: 25, subjectId: target?.id ?? "", note: "مرور فاصله‌دار" }),
+        applyLabel: "افزودن به برنامه",
+      };
+    }
+    if (emptyDay !== undefined && emptyDay !== today && subjects.length) {
+      const target = [...subjects].sort((a, b) => b.cards - a.cards)[0];
+      return {
+        tag: "تعادل برنامه",
+        title: `${WEEKDAYS_FA[emptyDay]} هنوز جلسه‌ای ندارد`,
+        body: `برای «${target.name}» یک جلسه ۳۰ دقیقه‌ای در این روز بگذاریم تا برنامه هفته یکنواخت بماند؟`,
+        subjectId: target.id,
+        onApply: () => add({ weekday: emptyDay, minutes: 30, subjectId: target.id, note: "جلسه پیشنهادی" }),
+        applyLabel: "افزودن به برنامه",
+      };
+    }
+    return {
+      tag: "برنامه متعادل",
+      title: "برنامه این هفته کامل است",
+      body: "همه روزها جلسه دارند و کارت موعدداری نمانده. یک جلسه تمرکز آزاد برای جمع‌بندی پیشنهاد می‌شود.",
+      subjectId: "",
+      onApply: () => onOpenTab("review"),
+      applyLabel: "شروع مرور",
+    };
+  }, [me.dueCards, items, subjects, today]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
-      <Card className="mb-5"><div className="grid items-end gap-3 sm:grid-cols-5">
-        <Field label="روز"><select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })}>{WEEKDAYS_FA.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>
-        <SubjectSelect subjects={subs.data?.items ?? []} value={f.subjectId} onChange={(v) => setF({ ...f, subjectId: v })} />
-        <Field label="دقیقه"><input className="input num" type="number" min={5} max={720} value={f.minutes} onChange={(e) => setF({ ...f, minutes: Number(e.target.value) || 5 })} /></Field>
-        <Field label="یادداشت"><input className="input" maxLength={120} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-        <Button variant="primary" onClick={add}>افزودن به برنامه</Button></div></Card>
-      {plan.loading ? <Skeleton className="h-40" /> : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{WEEKDAYS_FA.map((d, i) => { const items = plan.data?.items.filter((p) => p.weekday === i) ?? [];
-          return <Card key={d} className={`!p-4 ${plan.data?.today === i ? "!border-accent/50" : ""}`}><p className="mb-2 flex items-center justify-between text-sm font-semibold">{d}{plan.data?.today === i && <Badge tone="accent">امروز</Badge>}</p>
-            {!items.length ? <p className="text-xs text-dim">—</p> : <ul className="space-y-2">{items.map((p) => <li key={p.id} className="flex items-start justify-between gap-1 text-sm"><div><p>{p.subject ?? "عمومی"} <span className="num text-xs text-mute">· {fa(p.minutes)}د</span></p>{p.note && <p className="text-xs text-dim">{p.note}</p>}</div><button aria-label="حذف" className="text-dim hover:text-bad" onClick={async () => { await api(`/plan/${p.id}`, { method: "DELETE" }); void plan.reload(); }}><Icon name="x" size={14} /></button></li>)}</ul>}</Card>; })}</div>
-      )}
+      {/* Page heading (reference topbar) */}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="section-title !text-[17px]">برنامه هفته</h2>
+          <p className="mt-0.5 text-[11.5px] text-mute">
+            {dateFa(dates[0], { day: "numeric", month: "short" })} — {dateFa(dates[6], { day: "numeric", month: "short" })}
+            <span className="mx-1.5 text-line-strong">·</span>
+            <span className="tech">{fa(items.length)} جلسه · {fa(weekMinutes)} دقیقه</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {picked !== null && picked !== today && <button type="button" className="btn btn-sm" onClick={() => setPicked(null)}>امروز</button>}
+          <Link href="/focus" className="btn btn-primary btn-sm"><Icon name="play" size={13} />شروع تمرکز</Link>
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {/* Main column */}
+        <div className="min-w-0 space-y-4">
+          {/* Weekly schedule */}
+          <div className="m-card p-4 sm:p-5">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <h2 className="section-title">برنامه هفتگی</h2>
+                <p className="mt-0.5 text-[11.5px] text-mute">{WEEKDAYS_FA[day]} · {dateFa(dates[day], { day: "numeric", month: "long" })}</p>
+              </div>
+              <span className="chip !border-transparent !bg-accent/12 !text-accent">{fa(Math.round((weekDone / Math.max(1, weekMinutes)) * 100))}٪ هفته</span>
+            </div>
+
+            {plan.loading ? <Skeleton className="h-24" /> : (
+              <>
+                <div className="week-grid" role="tablist" aria-label="روزهای هفته">
+                  {dates.map((d, i) => {
+                    const cellItems = items.filter((p) => p.weekday === i);
+                    const cellMinutes = cellItems.reduce((a, p) => a + p.minutes, 0);
+                    const doneAll = i === today && cellItems.length > 0 && cellItems.every((p) => (p.doneMinutes ?? 0) >= p.minutes);
+                    return (
+                      <button key={i} type="button" role="tab" aria-selected={day === i} className="day-cell" onClick={() => setPicked(i)} aria-label={`${WEEKDAYS_FA[i]} ${fa(cellMinutes)} دقیقه`}>
+                        <span className="day-letter">{DAY_SHORT[i]}</span>
+                        <span className="day-num">{dateFa(d, { day: "numeric" })}</span>
+                        {doneAll ? (
+                          <span className="day-tag !bg-ok/15 !text-ok">انجام</span>
+                        ) : i === today ? (
+                          <span className="day-tag">امروز</span>
+                        ) : cellItems.length ? (
+                          <span className="day-dots">
+                            {cellItems.slice(0, 3).map((p) => <span key={p.id} className="dot" style={{ background: p.color ?? "var(--color-accent)" }} />)}
+                          </span>
+                        ) : (
+                          <span className="day-tag !bg-line/40 !text-dim">—</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3">
+                  {legend.length ? legend.map(([name, color]) => (
+                    <span key={name} className="legend-item"><span className="dot" style={{ background: color }} />{name}</span>
+                  )) : <span className="legend-item"><span className="dot bg-dim" />هنوز برنامه‌ای ثبت نشده</span>}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Sessions of the selected day */}
+          <div className="m-card p-4 sm:p-5">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <h2 className="section-title">جلسات {day === today ? "امروز" : WEEKDAYS_FA[day]}</h2>
+                <p className="mt-0.5 text-[11.5px] text-mute"><span className="num">{fa(dayItems.length)}</span> جلسه · <span className="num">{fa(dayMinutes)}</span> دقیقه {day === today && dayDone > 0 ? `· ${fa(dayDone)} دقیقه انجام شده` : ""}</p>
+              </div>
+            </div>
+
+            <form
+              className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+              onSubmit={(e) => { e.preventDefault(); void add(); }}
+            >
+              <input className="input !h-10" placeholder="موضوع یا فصل…" aria-label="عنوان جلسه" maxLength={120} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+              <select className="input !h-10 sm:w-40" aria-label="موضوع" value={draft.subjectId} onChange={(e) => setDraft({ ...draft, subjectId: e.target.value })}>
+                <option value="">بدون موضوع</option>
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <input className="input num !h-10 sm:w-20" type="number" min={5} max={720} aria-label="دقیقه" value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Math.max(5, Math.min(720, Number(e.target.value) || 5)) })} />
+              <Button type="submit" variant="primary" loading={busy} className="!h-10">افزودن</Button>
+            </form>
+
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {[25, 50, 90].map((m) => (
+                <button key={m} type="button" onClick={() => setDraft({ ...draft, minutes: m })} aria-pressed={draft.minutes === m} className={`chip ${draft.minutes === m ? "!border-accent/60 !bg-accent/12 !text-accent" : ""}`}>{fa(m)} دقیقه</button>
+              ))}
+            </div>
+
+            {plan.loading ? <Skeleton className="h-28" /> : !dayItems.length ? (
+              <Empty icon="calendar" title="برای این روز جلسه‌ای نیست" text="با فرم بالا یک جلسه اضافه کنید یا از پیشنهاد برنامه‌ریز استفاده کنید." />
+            ) : (
+              <div className="session-well !border-line/60 !bg-bg/60">
+                {dayItems.map((p) => {
+                  const done = p.doneMinutes ?? 0;
+                  const complete = day === today && done >= p.minutes;
+                  const current = day === today && done > 0 && !complete;
+                  return (
+                    <div key={p.id} className={`session-row ${current ? "current" : ""}`}>
+                      <span aria-hidden="true" className="h-8 w-1 shrink-0 rounded-full" style={{ background: p.color ?? "var(--color-accent)" }} />
+                      <div className="min-w-0 flex-1">
+                        <p className={`session-title ${complete ? "text-mute line-through" : ""}`}>{p.note || p.subject || "جلسه مطالعه"}</p>
+                        <p className="session-meta">{p.subject ?? "عمومی"} · <span className="num">{fa(p.minutes)}</span> دقیقه{day === today && done > 0 ? ` · ${fa(done)} انجام شده` : ""}</p>
+                      </div>
+                      <span className={`hidden shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] xs:inline ${complete ? "bg-ok/12 text-ok" : current ? "bg-growth/14 text-growth" : "bg-accent/12 text-accent"}`}>
+                        {complete ? "انجام شد" : current ? "در حال انجام" : "برنامه"}
+                      </span>
+                      <Link href="/focus" className="focus-trigger" aria-label={`شروع تمرکز برای ${p.note || p.subject}`}><Icon name="play" size={13} /></Link>
+                      <button type="button" onClick={() => remove(p.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-dim hover:bg-bad/10 hover:text-bad" aria-label="حذف جلسه"><Icon name="x" size={14} /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Weekly progress (mobile position mirrors the reference rail) */}
+          <div className="m-card p-4 sm:p-5">
+            <div className="section-head !mb-3">
+              <h2 className="section-title">پیشرفت هفته</h2>
+              <Link href="/stats" className="section-link !min-h-0 !px-0">جزئیات<Icon name="chevron" size={13} /></Link>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="stat-cell !border-line !bg-raised/60">
+                <span className="stat-label"><Icon name="check" size={13} />جلسات کامل</span>
+                <span className="stat-value">{fa(stats.data?.sessions.completed ?? 0)}</span>
+              </div>
+              <div className="stat-cell !border-line !bg-raised/60">
+                <span className="stat-label"><Icon name="clock" size={13} />زمان مطالعه</span>
+                <span className="stat-value">{fa(Math.round((stats.data?.focus.weekSeconds ?? 0) / 60))}<span className="stat-unit">دقیقه</span></span>
+              </div>
+              <div className="stat-cell !border-line !bg-raised/60">
+                <span className="stat-label"><Icon name="cards" size={13} />مرور ۱۴ روز</span>
+                <span className="stat-value">{fa(stats.data?.reviews.last14 ?? 0)}</span>
+              </div>
+              <div className="stat-cell !border-line !bg-raised/60">
+                <span className="stat-label"><Icon name="flame" size={13} />ثبات</span>
+                <span className="stat-value">{fa(Math.round((stats.data?.consistency.ratio ?? 0) * 100))}<span className="stat-unit">٪</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right rail */}
+        <aside className="min-w-0 space-y-4">
+          {/* Focus center mini timer */}
+          <div className="m-card p-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2 className="section-title">مرکز تمرکز</h2>
+              <span className={`pill ${session ? "!border-growth/40 !text-growth" : "!border-accent/30 !text-accent"}`}>{session ? (session.status === "running" ? "در حال اجرا" : "متوقف") : "آماده"}</span>
+            </div>
+            <div className="timer-display !border-line/60">
+              {session ? <LiveTimer key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
+              <p className="timer-label">{session?.intention || (session ? "جلسه جاری" : "پومودورو · ۲۵ دقیقه تمرکز")}</p>
+            </div>
+            <div className="mt-2.5 grid grid-cols-[1fr_auto] gap-2">
+              <Link href="/focus" className="btn btn-primary">{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
+              <Link href="/stats" className="btn btn-icon" aria-label="آمار تمرکز"><Icon name="chart" size={15} /></Link>
+            </div>
+          </div>
+
+          {/* Planner hint */}
+          {!dismissed && !plan.loading && !subs.loading && (
+            <div className="ai-card !gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="ai-icon" aria-hidden="true"><Icon name="target" size={15} /></span>
+                  <span className="text-[13px] font-semibold">برنامه‌ریز</span>
+                </div>
+                <span className="pill !border-transparent !bg-growth/10 !px-2 !text-[10px] !text-growth">قاعده‌بنیاد</span>
+              </div>
+              <div className="ai-notch">
+                <strong className="text-ink">{hint.tag}:</strong> {hint.title}
+                <span className="mt-1 block text-[11px] text-dim">{hint.body}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" className="btn btn-primary btn-sm flex-1" disabled={busy} onClick={() => void hint.onApply()}>{hint.applyLabel}</button>
+                <button type="button" className="btn btn-sm" onClick={() => setDismissed(true)}>بستن</button>
+              </div>
+            </div>
+          )}
+
+          {/* Subject progress */}
+          <div className="m-card p-4">
+            <div className="section-head !mb-2.5">
+              <h2 className="section-title">موضوع‌های فعال</h2>
+              <button type="button" className="section-link !min-h-0 !px-0" onClick={() => onOpenTab("subjects")}>مدیریت<Icon name="chevron" size={13} /></button>
+            </div>
+            {subs.loading ? <Skeleton className="h-20" /> : !subjects.length ? (
+              <p className="text-xs text-mute">با ساختن موضوع، پیشرفت جلسه‌ها و کارت‌ها تفکیک می‌شود.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {subjects.slice(0, 4).map((s) => {
+                  const planned = items.filter((p) => p.subject === s.name).reduce((a, p) => a + p.minutes, 0);
+                  const pct = Math.min(100, weekMinutes ? Math.round((planned / weekMinutes) * 100) : 0);
+                  return (
+                    <div key={s.id}>
+                      <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px]">
+                        <span className="flex min-w-0 items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: s.color }} /><span className="truncate text-ink">{s.name}</span></span>
+                        <span className="tech shrink-0 text-dim">{fa(planned)}m</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: s.color }} /></div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Cross links */}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => onOpenTab("review")} className="m-tile flex items-center gap-2 p-3 text-[12.5px] text-ink"><Icon name="cards" size={16} className="text-growth" />مرور کارت‌ها{me.dueCards > 0 && <span className="num mr-auto rounded-full bg-reward/15 px-1.5 text-[10px] text-reward">{fa(me.dueCards)}</span>}</button>
+            <button type="button" onClick={() => onOpenTab("goals")} className="m-tile flex items-center gap-2 p-3 text-[12.5px] text-ink"><Icon name="target" size={16} className="text-reward" />اهداف</button>
+            <button type="button" onClick={() => onOpenTab("notes")} className="m-tile flex items-center gap-2 p-3 text-[12.5px] text-ink"><Icon name="note" size={16} className="text-accent" />یادداشت‌ها</button>
+            <button type="button" onClick={() => onOpenTab("cards")} className="m-tile flex items-center gap-2 p-3 text-[12.5px] text-ink"><Icon name="book" size={16} className="text-mute" />فلش‌کارت‌ها</button>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }
@@ -218,14 +519,27 @@ function LearnInner() {
   const sp = useSearchParams();
   const router = useRouter();
   const { me } = useApp();
-  const tab = (sp.get("tab") as TabKey) || "review";
+  const tab = (sp.get("tab") as TabKey) || "plan";
   const set = (k: TabKey) => router.replace(`/learn?tab=${k}`, { scroll: false });
   return (
     <>
-      <PageHeader title="یادگیری" sub="موضوع‌ها، هدف‌ها، برنامه هفتگی، یادداشت‌ها و مرور فاصله‌دار با بازیابی فعال." />
-      <Tabs<TabKey> value={tab} onChange={set} tabs={[{ key: "review", label: "مرور", badge: me.dueCards }, { key: "cards", label: "فلش‌کارت‌ها" }, { key: "subjects", label: "موضوع‌ها و مبحث‌ها" }, { key: "goals", label: "اهداف" }, { key: "plan", label: "برنامه هفتگی" }, { key: "notes", label: "یادداشت‌ها" }]} />
-      {tab === "review" && <Review />}{tab === "cards" && <Cards />}{tab === "subjects" && <Subjects />}{tab === "goals" && <Goals />}{tab === "plan" && <Plan />}{tab === "notes" && <Notes />}
+      <PageHeader title="یادگیری و برنامه" sub="برنامه هفتگی، مرور فاصله‌دار، فلش‌کارت‌ها، موضوع‌ها و هدف‌ها — همه بر پایه جلسه‌های واقعی." />
+      <Tabs<TabKey> value={tab} onChange={set} tabs={[
+        { key: "plan", label: "برنامه هفتگی" },
+        { key: "review", label: "مرور", badge: me.dueCards },
+        { key: "cards", label: "فلش‌کارت‌ها" },
+        { key: "subjects", label: "موضوع‌ها" },
+        { key: "goals", label: "اهداف" },
+        { key: "notes", label: "یادداشت‌ها" },
+      ]} />
+      {tab === "plan" && <StudyPlan onOpenTab={set} />}
+      {tab === "review" && <Review />}
+      {tab === "cards" && <Cards />}
+      {tab === "subjects" && <Subjects />}
+      {tab === "goals" && <Goals />}
+      {tab === "notes" && <Notes />}
     </>
   );
 }
+
 export default function LearnPage() { return <Suspense><LearnInner /></Suspense>; }
