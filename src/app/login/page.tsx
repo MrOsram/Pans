@@ -40,10 +40,9 @@ function AuthForm() {
             </svg>
           </span>
           <span className="tech text-xl font-bold tracking-wide">La<span className="text-accent">La</span>Moz</span>
-          <span className="brand-tag">3D</span>
         </div>
         <div className="relative max-w-md">
-          <p className="tech mb-3 text-[11px] tracking-[0.2em] text-dim">VIRTUAL STUDY WORLD</p>
+          <p className="tech mb-3 text-[10px] tracking-[0.2em] text-dim">VIRTUAL STUDY WORLD</p>
           <h1 className="text-3xl font-bold leading-[1.5]">مطالعه، در فضایی که ذهن را <span className="bg-gradient-to-l from-accent to-growth bg-clip-text text-transparent">آرام</span> می‌کند.</h1>
           <p className="mt-4 text-mute">تایمر تمرکز با زمان معتبر سرور، مرور فاصله‌دار، و اتاق‌های سه‌بعدی چندنفره برای مطالعه همراه دوستان.</p>
           <ul className="mt-8 space-y-3 text-sm text-mute">
@@ -53,7 +52,7 @@ function AuthForm() {
               { icon: "users" as const, text: "حضور هم‌زمان با دوستان، نشستن واقعی روی صندلی‌ها" },
             ].map((row) => (
               <li key={row.text} className="flex items-center gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line bg-raised/70 text-accent"><Icon name={row.icon} size={17} /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line-strong bg-raised text-growth"><Icon name={row.icon} size={17} /></span>
                 {row.text}
               </li>
             ))}
@@ -78,8 +77,7 @@ function AuthForm() {
               </svg>
             </span>
             <span className="tech text-xl font-bold">La<span className="text-accent">La</span>Moz</span>
-            <span className="brand-tag">3D</span>
-          </div>
+            </div>
           <form onSubmit={submit} className="card space-y-4 p-6 sm:p-7" noValidate>
             <div>
               <h2 className="h-page">{mode === "login" ? "ورود به حساب" : "ساخت حساب جدید"}</h2>

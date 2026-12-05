@@ -16,11 +16,11 @@ const DEF = {
 };
 function Metric({ label, value, def, sub }: { label: string; value: string; def: string; sub?: string }) {
   return (
-    <Card className="card-hover">
-      <div className="kpi-label">{label}<Tooltip text={def}><span tabIndex={0} className="cursor-help text-dim" aria-label={`تعریف: ${def}`}><Icon name="info" size={14} /></span></Tooltip></div>
-      <p className="kpi-value">{value}</p>
-      {sub && <p className="kpi-foot">{sub}</p>}
-    </Card>
+    <div className="stat-cell">
+      <div className="stat-label">{label}<Tooltip text={def}><span tabIndex={0} className="cursor-help text-dim" aria-label={`تعریف: ${def}`}><Icon name="info" size={13} /></span></Tooltip></div>
+      <p className="stat-value">{value}</p>
+      {sub && <p className="text-[10.5px] text-dim">{sub}</p>}
+    </div>
   );
 }
 
@@ -49,7 +49,7 @@ export default function StatsPage() {
         <Metric label="پیشرفت یادگیری" value={data.learning.ratio === null ? "—" : `${fa(Math.round(data.learning.ratio * 100))}٪`} def={DEF.progress} sub={`${fa(data.learning.mature)} از ${fa(data.learning.cards)} کارت پخته`} />
       </div>
       <Card className="mb-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="h-section">زمان تمرکز</h2><div className="-mb-5"><Tabs tabs={[{ key: "daily", label: "۳۰ روز" }, { key: "weekly", label: "۸ هفته" }, { key: "monthly", label: "۶ ماه" }]} value={range} onChange={setRange} /></div></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="h-section">زمان تمرکز</h2><div className="-mb-4"><Tabs tabs={[{ key: "daily", label: "۳۰ روز" }, { key: "weekly", label: "۸ هفته" }, { key: "monthly", label: "۶ ماه" }]} value={range} onChange={setRange} /></div></div>
         <BarChart data={chart} labelEvery={range === "daily" ? 5 : 1} format={(v) => fa(v)} />
       </Card>
       <div className="grid gap-5 lg:grid-cols-2">
