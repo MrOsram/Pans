@@ -253,6 +253,7 @@ export default function FocusPage() {
             </div>
             <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full bg-reward" style={{ width: `${Math.min(100, dayPct * 100)}%` }} /></div>
           </div>
+          <Link href="/stats" className="m-icon-btn !h-8 !w-8 shrink-0" aria-label="تاریخچه و آمار"><Icon name="chart" size={14} /></Link>
         </div>
       </div>
 
@@ -510,6 +511,10 @@ export default function FocusPage() {
       <Modal open={setupOpen && !sess} onClose={() => setSetupOpen(false)} title="تنظیم جلسه"
         footer={<><Button variant="primary" icon="play" loading={busy} onClick={() => { setSetupOpen(false); void start(); }}>شروع جلسه</Button><Button variant="ghost" onClick={() => setSetupOpen(false)}>بستن</Button></>}>
         <SetupFields mode={mode} minutes={minutes} setMinutes={setMinutes} subjects={subjects.data?.items ?? []} subjectId={subjectId} setSubjectId={setSubjectId} topicId={topicId} setTopicId={setTopicId} sub={sub} tasks={openTasks} taskId={taskId} setTaskId={setTaskId} intention={intention} setIntention={setIntention} pc={pc} />
+        <div className="mt-4 rounded-[14px] border border-line bg-bg/50 p-3">
+          <h3 className="mb-2 text-[12px] font-semibold text-ink">وظایف</h3>
+          <TaskList tasks={tasks.data?.items ?? []} reload={tasks.reload} />
+        </div>
       </Modal>
 
       <Modal open={presetOpen} onClose={() => setPresetOpen(false)} title="ذخیره پریست" footer={<><Button variant="primary" onClick={savePreset}>ذخیره</Button><Button variant="ghost" onClick={() => setPresetOpen(false)}>انصراف</Button></>}>
