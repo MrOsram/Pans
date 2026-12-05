@@ -130,9 +130,21 @@ export default function FocusPage() {
                 {sess.status === "paused" && <Badge tone="reward">متوقف‌شده</Badge>}
               </div>
               <div className="relative grid place-items-center">
-                <svg width="280" height="280" viewBox="0 0 280 280" className="-rotate-90" aria-hidden="true">
-                  <circle cx="140" cy="140" r={R} fill="none" stroke="var(--color-input)" strokeWidth="6" />
-                  {planned && <circle cx="140" cy="140" r={R} fill="none" stroke={sess.kind === "break" ? "var(--color-ok)" : "var(--color-accent)"} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />}
+                <div aria-hidden="true" className={`pointer-events-none absolute h-56 w-56 rounded-full blur-3xl ${sess.kind === "break" ? "bg-ok/12" : "bg-accent/12"}`} />
+                <svg width="280" height="280" viewBox="0 0 280 280" className="-rotate-90 drop-shadow-[0_0_14px_rgba(124,199,238,.3)]" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="dial-grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="var(--color-accent)" />
+                      <stop offset="100%" stopColor="var(--color-growth)" />
+                    </linearGradient>
+                    <linearGradient id="dial-grad-break" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="var(--color-ok)" />
+                      <stop offset="100%" stopColor="var(--color-accent)" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="140" cy="140" r="134" fill="none" stroke="var(--color-line-strong)" strokeWidth="1" strokeDasharray="2 9" />
+                  <circle cx="140" cy="140" r={R} fill="none" stroke="var(--color-input)" strokeWidth="7" />
+                  {planned && <circle cx="140" cy="140" r={R} fill="none" stroke={`url(#${sess.kind === "break" ? "dial-grad-break" : "dial-grad"})`} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} className="transition-[stroke-dashoffset] duration-700 ease-linear" />}
                 </svg>
                 <div className="absolute text-center">
                   <p className="tech ltr text-6xl font-semibold tabular-nums" role="timer" aria-live="off">{clock(shown)}</p>
