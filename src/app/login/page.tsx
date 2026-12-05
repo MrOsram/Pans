@@ -42,7 +42,9 @@ function AuthForm() {
         <div className="relative max-w-md">
           <p className="tech mb-3 text-[10px] tracking-[0.2em] text-dim">VIRTUAL STUDY WORLD</p>
           <h1 className="text-3xl font-bold leading-[1.5]">مطالعه، در فضایی که ذهن را <span className="bg-gradient-to-l from-accent to-growth bg-clip-text text-transparent">آرام</span> می‌کند.</h1>
-          <p className="mt-4 text-mute">تایمر تمرکز با زمان معتبر سرور، مرور فاصله‌دار، و اتاق‌های سه‌بعدی چندنفره برای مطالعه همراه دوستان.</p>
+          <p className="mt-4 text-mute">{IS_STATIC
+            ? "تایمر تمرکز، مرور فاصله‌دار، و اتاق‌های سه‌بعدی برای مطالعه — همه در همین مرورگر و بدون نیاز به حساب سروری."
+            : "تایمر تمرکز با زمان معتبر سرور، مرور فاصله‌دار، و اتاق‌های سه‌بعدی چندنفره برای مطالعه همراه دوستان."}</p>
           <ul className="mt-8 space-y-3 text-sm text-mute">
             {[
               { icon: "cube" as const, text: "شش محیط سه‌بعدی با نورپردازی و صدای محیطی" },

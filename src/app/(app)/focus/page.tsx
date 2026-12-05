@@ -6,7 +6,8 @@ import { Icon } from "@/components/icons";
 import { Badge, Button, Card, Empty, ErrorState, Field, Modal, Skeleton, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
 import { roomHref } from "@/lib/client/static-mode";
-import { clock, dateFa, fa, secondsLabel, timeFa } from "@/lib/client/format";
+import { clock, compactDuration, dateFa, fa, secondsLabel, timeFa } from "@/lib/client/format";
+import { IS_STATIC } from "@/lib/client/static-mode";
 
 interface Sess { id: string; kind: "focus" | "break"; mode: string; status: "running" | "paused" | "completed" | "stopped"; plannedSeconds: number | null; intention: string; subjectId: string | null; topicId: string | null; taskId: string | null; elapsedMs: number; focusSeconds: number }
 interface Subject { id: string; name: string; color: string; topics: { id: string; name: string }[] }
@@ -17,11 +18,7 @@ type Mode = "pomodoro" | "stopwatch" | "countdown" | "custom";
 const MODES: { key: Mode; label: string }[] = [{ key: "pomodoro", label: "پومودورو" }, { key: "stopwatch", label: "کرنومتر" }, { key: "countdown", label: "شمارش معکوس" }, { key: "custom", label: "سفارشی" }];
 const SOUNDS = [{ key: "none", label: "خاموش" }, { key: "rain", label: "باران" }, { key: "library", label: "کتابخانه" }, { key: "wind", label: "باد" }];
 const RING_R = 154;
-/** Compact "2h 14m" style duration for the mobile summary strip. */
-const hm = (seconds: number) => {
-  const m = Math.round(Math.max(0, seconds) / 60);
-  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
-};
+const hm = compactDuration;
 const RING_C = 2 * Math.PI * RING_R;
 
 export default function FocusPage() {
@@ -55,9 +52,14 @@ export default function FocusPage() {
   const [presetName, setPresetName] = useState("");
   const [setupOpen, setSetupOpen] = useState(false);
 
+  // switching mode resets the duration (a preset can override it in the same tick)
+  const pickMode = useCallback((m: Mode, presetMinutes?: number) => {
+    setMode(m);
+    setMinutes(presetMinutes ?? (m === "pomodoro" ? pc.focus : m === "countdown" ? 45 : m === "custom" ? 50 : 0));
+  }, [pc.focus]);
+
   const adopt = useCallback((s: Sess | null) => { setSess(s); recvAt.current = performance.now(); finishing.current = false; }, []);
   useEffect(() => { if (active.data) adopt(active.data.session); }, [active.data, adopt]);
-  useEffect(() => { setMinutes(mode === "pomodoro" ? pc.focus : mode === "countdown" ? 45 : mode === "custom" ? 50 : 0); }, [mode, pc.focus]);
 
   // ticking clock — monotonic local clock anchored to server-measured elapsed
   useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t); }, []);
@@ -178,7 +180,7 @@ export default function FocusPage() {
               <div className="seg-pill" role="tablist" aria-label="حالت تایمر">
                 {MODES.map((m) => (
                   <button key={m.key} type="button" role="tab" aria-selected={(sess?.mode ?? mode) === m.key} disabled={!!sess}
-                    className={sess ? "!cursor-not-allowed !opacity-70" : ""} onClick={() => setMode(m.key)}>{m.label}</button>
+                    className={sess ? "!cursor-not-allowed !opacity-70" : ""} onClick={() => pickMode(m.key)}>{m.label}</button>
                 ))}
               </div>
             </div>
@@ -258,7 +260,11 @@ export default function FocusPage() {
       </div>
 
       <div className="hidden lg:block">
-      <p className="mb-4 text-[11px] leading-relaxed text-dim">زمان با ساعت سرور اندازه‌گیری می‌شود؛ با رفرش یا قطع اتصال، جلسه‌تان حفظ می‌شود. فقط زمان واقعی تمرکز ثبت می‌شود.</p>
+      <p className="mb-4 text-[11px] leading-relaxed text-dim">
+        {IS_STATIC
+          ? "در نسخه نمایشی، زمان در همین مرورگر اندازه‌گیری می‌شود و جلسه‌ها در حافظه محلی ذخیره می‌شوند؛ فقط زمان واقعی تمرکز ثبت می‌شود."
+          : "زمان با ساعت سرور اندازه‌گیری می‌شود؛ با رفرش یا قطع اتصال، جلسه‌تان حفظ می‌شود. فقط زمان واقعی تمرکز ثبت می‌شود."}
+      </p>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_348px]">
         {/* Timer stage */}
@@ -275,7 +281,7 @@ export default function FocusPage() {
                       aria-selected={(sess?.mode ?? mode) === m.key}
                       disabled={!!sess}
                       className={sess ? "!cursor-not-allowed !opacity-70" : ""}
-                      onClick={() => setMode(m.key)}
+                      onClick={() => pickMode(m.key)}
                     >
                       {m.label}
                     </button>
@@ -490,7 +496,7 @@ export default function FocusPage() {
                 {presets.data.items.map((p) => (
                   <li key={p.id} className="flex items-center gap-1">
                     <button className="m-tile flex-1 px-3 py-2.5 text-start text-xs disabled:opacity-50" disabled={!!sess}
-                      onClick={() => { setMode(p.mode as Mode); setTimeout(() => setMinutes(p.focusMinutes), 0); }}>
+                      onClick={() => pickMode(p.mode as Mode, p.focusMinutes)}>
                       {p.name} <span className="num text-[10.5px] text-dim">· {fa(p.focusMinutes)} دقیقه</span>
                     </button>
                     <Button variant="ghost" size="sm" icon="trash" aria-label="حذف پریست" onClick={async () => { await api(`/focus/presets/${p.id}`, { method: "DELETE" }); void presets.reload(); }} />

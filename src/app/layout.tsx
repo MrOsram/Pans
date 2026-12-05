@@ -17,9 +17,18 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
+      <head>
+        <link rel="manifest" href={`${basePath}/manifest.webmanifest`} />
+        <link rel="icon" type="image/png" sizes="192x192" href={`${basePath}/icon-192.png`} />
+        <link rel="apple-touch-icon" sizes="180x180" href={`${basePath}/apple-touch-icon.png`} />
+        {/* iOS needs its own capable flag; Next only emits the Chromium one. */}
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+      </head>
       <body>{children}</body>
     </html>
   );

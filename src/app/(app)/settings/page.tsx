@@ -4,8 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { AudioMixer } from "@/components/audio-mixer";
+import { DisplayModeRows } from "@/components/display-mode";
+import { Icon } from "@/components/icons";
 import { Badge, Button, Card, Field, PageHeader, Slider, Switch, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
+import { entryEnabled, setEntryEnabled } from "@/lib/client/entry";
 import { IS_STATIC } from "@/lib/client/static-mode";
 import { dateFa, fa } from "@/lib/client/format";
 import type { UserPrefs } from "@/lib/shared/catalog";
@@ -21,6 +24,7 @@ export default function SettingsPage() {
   const [name, setName] = useState(me.user.displayName);
   const [bio, setBio] = useState(me.profile.bio);
   const [pw, setPw] = useState({ current: "", next: "" });
+  const [entry, setEntry] = useState(() => entryEnabled());
   const [prefs, setPrefs] = useState<UserPrefs>(me.prefs);
   const reports = useApi<{ items: any[] }>(me.user.role === "admin" ? "/admin/reports" : null);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); await refresh(); toast(ok, "ok"); } catch (e) { toast((e as Error).message, "bad"); } };
@@ -36,6 +40,17 @@ export default function SettingsPage() {
           <Field label="درباره من"><textarea className="input min-h-20" maxLength={200} value={bio} onChange={(e) => setBio(e.target.value)} /></Field>
           <p className="hint">نام کاربری: <span className="tech ltr inline-block">@{me.user.username}</span> · عضویت از {me.user.xp >= 0 && dateFa((me.user as any).createdAt ?? Date.now(), { year: "numeric", month: "long", day: "numeric" })}</p>
           <Button variant="primary" onClick={() => run(() => api("/profile", { method: "PATCH", body: { displayName: name, bio } }), "پروفایل ذخیره شد.")}>ذخیره</Button>
+        </Card>
+        <Card><h2 className="h-section mb-1">شروع و نمایش</h2>
+          <div className="divide-y divide-line">
+            <Row label="شروع از سالن سه‌بعدی" hint="اپ داخل سالن مطالعه گروهی باز می‌شود و با نشستن روی صندلی وارد برنامه می‌شوید.">
+              <Switch label="شروع از سالن سه‌بعدی" checked={entry} onChange={(v) => { setEntry(v); setEntryEnabled(v); toast(v ? "از این پس با سالن سه‌بعدی شروع می‌شود." : "شروع مستقیم از داشبورد.", "ok"); }} />
+            </Row>
+          </div>
+          <div className="mt-3 space-y-2">
+            <DisplayModeRows />
+            <Link href="/world" className="btn btn-sm w-full"><Icon name="cube" size={14} />رفتن به سالن مطالعه</Link>
+          </div>
         </Card>
         <Card><h2 className="h-section mb-1">حریم خصوصی</h2><div className="divide-y divide-line">
           <Row label="نمایش وضعیت آنلاین" hint="دوستان بتوانند آنلاین بودن شما را ببینند."><Switch label="نمایش آنلاین" checked={me.profile.showOnline} onChange={(v) => run(() => api("/profile", { method: "PATCH", body: { showOnline: v } }), "ذخیره شد.")} /></Row>

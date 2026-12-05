@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Icon } from "@/components/icons";
 import { Badge, Button, Card, Empty, PageHeader, Progress, Skeleton, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
+import { entryEnabled, hasEntered, markEntered } from "@/lib/client/entry";
 import { roomHref } from "@/lib/client/static-mode";
-import { dateFa, fa, secondsLabel } from "@/lib/client/format";
-import { WEEKDAYS_FA } from "@/lib/shared/catalog";
+import { clock, compactDuration, dateFa, fa, secondsLabel } from "@/lib/client/format";
+import { WEEKDAYS_FA, WEEKDAYS_SHORT } from "@/lib/shared/catalog";
 import { ENV_META, type EnvId } from "@/lib/shared/world";
 
 interface PlanItem { id: string; weekday: number; subject: string | null; color: string | null; minutes: number; doneMinutes: number | null; note: string }
@@ -16,11 +17,8 @@ interface RoomItem { id: string; name: string; environment: EnvId; visibility: s
 interface LiveSession { id: string; kind: "focus" | "break"; status: string; plannedSeconds: number | null; elapsedMs: number; intention: string }
 
 const TODAY = new Date();
-const DAY_SHORT = ["شن", "یک", "دو", "سه", "چه", "پن", "جم"];
-const hm = (seconds: number) => {
-  const m = Math.round(Math.max(0, seconds) / 60);
-  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
-};
+const DAY_SHORT = WEEKDAYS_SHORT;
+const hm = compactDuration;
 
 function RoomThumb({ env }: { env: EnvId }) {
   const accent = ENV_META[env]?.accent ?? "#7CC7EE";
@@ -59,6 +57,31 @@ export default function HomePage() {
   const rooms = useApi<{ items: RoomItem[] }>("/rooms?scope=public", { interval: 12000 });
   const [picked, setPicked] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [gate, setGate] = useState<"idle" | "entering">("idle");
+  const gateRan = useRef(false);
+
+  /* Entry flow: open inside the 3D group hall, enter the app by sitting down. */
+  useEffect(() => {
+    if (gateRan.current || !entryEnabled() || hasEntered()) return;
+    gateRan.current = true;
+    setGate("entering");
+    void (async () => {
+      try {
+        const list = await api<{ items: { id: string; environment: string; role?: string }[] }>("/rooms?scope=public");
+        const hall = list.items.find((r) => r.environment === "group_hall");
+        let id: string;
+        if (hall) {
+          id = hall.role ? hall.id : (await api<{ roomId: string }>(`/rooms/${hall.id}/join`, { body: {} })).roomId;
+        } else {
+          id = (await api<{ roomId: string }>("/rooms/solo", { body: { environment: "group_hall" } })).roomId;
+        }
+        router.replace(`${roomHref(id)}&intro=1`);
+      } catch {
+        markEntered();
+        setGate("idle");
+      }
+    })();
+  }, [router]);
 
   const today = plan.data?.today ?? 0;
   const day = picked ?? today;
@@ -86,15 +109,35 @@ export default function HomePage() {
     } catch (e) { toast((e as Error).message, "bad"); }
   };
 
+  if (gate === "entering") {
+    return (
+      <div className="grid h-full min-h-[60dvh] place-items-center">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-[#090F1A] shadow-[0_10px_30px_rgba(9,15,26,.6)]" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+              <path d="M9 20V11.5L15 16.5L21 11.5V20" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="11.5" cy="8.2" r="1.4" fill="currentColor" />
+              <circle cx="18.5" cy="8.2" r="1.4" fill="currentColor" />
+            </svg>
+          </span>
+          <p className="text-sm font-medium text-ink">در حال ورود به سالن مطالعه…</p>
+          <p className="max-w-64 text-[11px] leading-relaxed text-mute">به یک صندلی نزدیک شوید و «نشستن» را بزنید؛ همان لحظه وارد برنامه می‌شوید.</p>
+          <span className="h-1 w-28 overflow-hidden rounded-full bg-line"><span className="block h-full w-1/2 animate-pulse rounded-full bg-accent" /></span>
+          <button type="button" onClick={() => { markEntered(); setGate("idle"); }} className="mt-1 text-[10.5px] text-dim underline">ورود مستقیم به داشبورد</button>
+        </div>
+      </div>
+    );
+  }
+
   const heroRoom = activeRooms.find((r) => r.online > 0) ?? activeRooms[0];
   const heroFrac = session?.plannedSeconds ? Math.min(1, session.elapsedMs / 1000 / session.plannedSeconds) : 0;
-  const weekMinutes = Math.round((stats.data?.focus.weekSeconds ?? 0) / 60);
   const doneToday = dayItems.filter((p) => (p.doneMinutes ?? 0) >= p.minutes).length;
+  const focusMinutes = me.prefs.pomodoro.focus;
   const quick = [
-    { href: "/focus", icon: "timer" as const, label: "تمرکز", meta: session ? "جلسه جاری" : "۲۵ دقیقه", tone: "text-accent" },
-    { href: "/learn", icon: "book" as const, label: "یادگیری", meta: due ? `${fa(due)} کارت موعددار` : "برنامه هفته", tone: "text-growth" },
+    { href: "/learn", icon: "book" as const, label: "یادگیری", meta: due ? `${fa(due)} مرور` : "برنامه هفته", tone: "text-growth" },
+    { href: "/rooms", icon: "door" as const, label: "اتاق‌ها", meta: rooms.data?.items.length ? `${fa(rooms.data.items.length)} اتاق` : "ساخت اتاق", tone: "text-accent" },
     { href: "/world", icon: "cube" as const, label: "جهان", meta: online.length ? `${fa(online.length)} آنلاین` : "محیط‌ها", tone: "text-reward" },
-    { href: "/stats", icon: "chart" as const, label: "آمار", meta: weekMinutes ? `${fa(weekMinutes)} دقیقه` : "این هفته", tone: "text-ok" },
+    { href: "/stats", icon: "chart" as const, label: "آمار", meta: stats.data?.sessions.completed ? `${fa(stats.data.sessions.completed)} جلسه` : "روند هفته", tone: "text-ok" },
   ];
 
   return (
@@ -122,8 +165,8 @@ export default function HomePage() {
           </Link>
           <div className="flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
-              <p className="truncate text-[10.5px] text-dim">{session ? (session.kind === "break" ? "استراحت — نفس بگیر" : session.intention || "جلسه تمرکز") : "پومودورو · ۲۵ دقیقه"}</p>
-              {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
+              <p className="truncate text-[10.5px] text-dim">{session ? (session.kind === "break" ? "استراحت — نفس بگیر" : session.intention || "جلسه تمرکز") : `پومودورو · ${fa(focusMinutes)} دقیقه`}</p>
+              {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">{clock(focusMinutes * 60)}</p>}
             </div>
             <span className="relative grid h-11 w-11 shrink-0 place-items-center" aria-hidden="true">
               <svg width="44" height="44" viewBox="0 0 48 48" className="-rotate-90">
@@ -139,7 +182,7 @@ export default function HomePage() {
         <div className="today-strip !py-2.5">
           <div><span className="strip-val text-accent ltr">{hm(stats.data?.focus.todaySeconds ?? 0)}</span><span className="strip-lbl">تمرکز امروز</span></div>
           <div><span className="strip-val text-growth">{fa(doneToday)}<span className="text-[11px] text-mute">/{fa(dayItems.length)}</span></span><span className="strip-lbl">جلسه انجام‌شده</span></div>
-          <div><span className="strip-val text-reward ltr">{fa(me.user.streak)}d</span><span className="strip-lbl">رشته پیوسته</span></div>
+          <div><span className="strip-val text-reward ltr">{hm(stats.data?.focus.weekSeconds ?? 0)}</span><span className="strip-lbl">تمرکز این هفته</span></div>
         </div>
 
         <div className="grid grid-cols-4 gap-2">
@@ -287,8 +330,8 @@ export default function HomePage() {
               <span className="tag">{session ? (session.status === "running" ? "در حال اجرا" : "متوقف") : "آماده"}</span>
             </div>
             <div className="timer-display">
-              {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
-              <p className="timer-label">{session?.intention || (session ? "جلسه جاری" : "پومودورو · ۲۵ دقیقه تمرکز")}</p>
+              {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">{clock(focusMinutes * 60)}</p>}
+              <p className="timer-label">{session?.intention || (session ? "جلسه جاری" : `پومودورو · ${fa(focusMinutes)} دقیقه تمرکز`)}</p>
             </div>
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <Link href="/focus" className="btn btn-primary">{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
@@ -301,9 +344,9 @@ export default function HomePage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="ai-icon" aria-hidden="true"><Icon name="cards" size={15} /></span>
-                  <span className="text-[13px] font-semibold">مرور هوشمند</span>
+                  <span className="text-[13px] font-semibold">مرور فاصله‌دار</span>
                 </div>
-                <span className="ai-status"><span className="ai-dot" />فعال</span>
+                <span className="pill !border-transparent !bg-growth/10 !px-2 !text-[10px] !text-growth">قاعده‌بنیاد</span>
               </div>
               <div className="ai-notch">
                 <strong className="text-ink">مرور فاصله‌دار:</strong>{" "}

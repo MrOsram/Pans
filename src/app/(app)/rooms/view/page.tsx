@@ -18,7 +18,9 @@ const RoomClient = dynamic(() => import("@/components/world/room-client"), {
 });
 
 function RoomRoute() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const intro = params.get("intro") === "1";
   if (!/^[0-9a-z-]{6,64}$/i.test(id)) {
     return (
       <div className="mx-auto grid min-h-dvh max-w-md place-items-center p-6">
@@ -29,7 +31,7 @@ function RoomRoute() {
       </div>
     );
   }
-  return <RoomClient roomId={id} />;
+  return <RoomClient roomId={id} intro={intro} />;
 }
 
 export default function RoomPage() {

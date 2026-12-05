@@ -3,12 +3,10 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { BarChart, Card, Donut, ErrorState, PageHeader, Progress, Skeleton, Tabs, Tooltip } from "@/components/ui";
 import { useApi } from "@/lib/client/api";
-import { dateFa, fa, minutesLabel, secondsLabel } from "@/lib/client/format";
+import { compactDuration, dateFa, fa, minutesLabel, secondsLabel } from "@/lib/client/format";
+import { IS_STATIC } from "@/lib/client/static-mode";
 
-const hm = (seconds: number) => {
-  const m = Math.round(Math.max(0, seconds) / 60);
-  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
-};
+const hm = compactDuration;
 
 const DEF = {
   focus: "مجموع ثانیه‌های واقعیِ تمرکز در جلسه‌های پایان‌یافته (توقف‌ها و استراحت‌ها حساب نمی‌شوند)، به‌تفکیک روزِ محلی پایان جلسه.",
@@ -95,7 +93,9 @@ export default function StatsPage() {
 
       {/* Desktop */}
       <div className="hidden lg:block">
-      <PageHeader title="آمار و تحلیل" sub="همه اعداد از جلسه‌ها و مرورهای واقعی ثبت‌شده در پایگاه داده محاسبه می‌شوند. روی نماد ⓘ تعریف هر شاخص را ببینید." />
+      <PageHeader title="آمار و تحلیل" sub={IS_STATIC
+        ? "همه اعداد از جلسه‌ها و مرورهای واقعیِ ذخیره‌شده در همین مرورگر محاسبه می‌شوند. روی نماد ⓘ تعریف هر شاخص را ببینید."
+        : "همه اعداد از جلسه‌ها و مرورهای واقعی ثبت‌شده در پایگاه داده محاسبه می‌شوند. روی نماد ⓘ تعریف هر شاخص را ببینید."} />
       {noData && <p className="mb-5 rounded-lg border border-line bg-card p-4 text-sm text-mute">هنوز داده‌ای ثبت نشده است. پس از نخستین جلسه تمرکز یا مرور فلش‌کارت، نمودارها پر می‌شوند.</p>}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric label="تمرکز امروز" value={secondsLabel(data.focus.todaySeconds)} def={DEF.focus} />
