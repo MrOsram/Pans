@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { api, useApi } from "@/lib/client/api";
 import { dateFa, fa, relative } from "@/lib/client/format";
 import { AudioMixer } from "./audio-mixer";
+import { DisplayModeRows } from "./display-mode";
 import { useApp } from "./app-provider";
 import { Icon, type IconName } from "./icons";
 import { Dropdown, MenuItem, Modal } from "./ui";
@@ -198,7 +199,6 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Icon name="flame" size={13} />
                 <span className="ltr">{fa(me.user.streak)}d</span>
               </span>
-              <Link href="/focus" className="m-icon-btn !h-9 !w-9" aria-label="شروع جلسه تمرکز"><Icon name="plus" size={17} /></Link>
               <NotificationBell compact />
             </div>
           </div>
@@ -209,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <h2 className="tech flex items-center gap-2 truncate text-[18px] font-medium tracking-[0.02em] text-ink">
                 <Icon name={current?.icon ?? "home"} size={18} />{current?.label ?? "خانه"}
               </h2>
-              <span className="sync-pill" title="همگام با ساعت سرور"><span className={`sync-dot ${connected ? "" : "!bg-bad"}`} />{connected ? "همگام" : "آفلاین"}</span>
+              <span className="sync-pill" title="همگام با زمان جلسه"><span className={`sync-dot ${connected ? "" : "!bg-bad"}`} />{connected ? "همگام" : "آفلاین"}</span>
               <span suppressHydrationWarning className="tech hidden rounded-lg border border-line bg-raised px-2.5 py-1 text-[11.5px] text-mute xl:inline-block ltr">{dateFa(TODAY, { weekday: "short", day: "numeric", month: "short" })}</span>
             </div>
             <div className="flex items-center gap-2">
@@ -266,7 +266,6 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="block truncate text-sm font-semibold text-ink">{me.user.displayName}</span>
               <span className="tech block text-[11px] text-dim ltr">LVL {fa(me.user.level)} · {fa(me.user.xp)} XP · {fa(me.user.coins)} coins</span>
             </span>
-            <button type="button" onClick={() => { setMore(false); router.push("/settings"); }} className="m-icon-btn !h-9 !w-9" aria-label="تنظیمات"><Icon name="gear" size={16} /></button>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -275,6 +274,11 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Icon name={n.icon} size={18} className="text-growth" />{n.short}
               </Link>
             ))}
+          </div>
+
+          <div className="m-tile p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink"><Icon name="expand" size={14} />نمایش و نصب</p>
+            <DisplayModeRows />
           </div>
 
           <div className="m-tile p-3">

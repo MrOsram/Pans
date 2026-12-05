@@ -109,6 +109,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 
 /** Persian week: 0 = Saturday … 6 = Friday */
 export const WEEKDAYS_FA = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+export const WEEKDAYS_SHORT = ["شن", "یک", "دو", "سه", "چه", "پن", "جم"];
 
 export interface AudioMix {
   ambience: string; // rain | wind | library | fireplace | ocean | white | pink | brown | none

@@ -20,6 +20,12 @@ export function minutesLabel(totalMinutes: number) {
 }
 export const secondsLabel = (s: number) => (s < 60 ? `${fa(Math.floor(s))} ثانیه` : minutesLabel(s / 60));
 
+/** Compact duration for tight UI: "2h 14m" / "45m". */
+export function compactDuration(seconds: number): string {
+  const m = Math.round(Math.max(0, seconds) / 60);
+  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
+}
+
 export function dateFa(d: string | number | Date, opts: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" }) {
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", opts).format(new Date(d));
 }

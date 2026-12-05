@@ -6,8 +6,8 @@ import { useApp } from "@/components/app-provider";
 import { Icon } from "@/components/icons";
 import { Badge, Button, Card, Empty, Field, Modal, PageHeader, Progress, Skeleton, Switch, Tabs, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
-import { dateFa, fa } from "@/lib/client/format";
-import { CLOTH_COLORS, WEEKDAYS_FA } from "@/lib/shared/catalog";
+import { clock, dateFa, fa } from "@/lib/client/format";
+import { CLOTH_COLORS, WEEKDAYS_FA, WEEKDAYS_SHORT } from "@/lib/shared/catalog";
 
 type Subj = { id: string; name: string; color: string; focusMinutes: number; cards: number; topics: { id: string; name: string; difficult: boolean; needsReview: boolean; understanding: number }[] };
 type TabKey = "plan" | "review" | "cards" | "subjects" | "goals" | "notes";
@@ -166,7 +166,7 @@ function Goals() {
 }
 
 /* ───────── Study plan workspace (reference: Learning & Study Planning) ───────── */
-const DAY_SHORT = ["شن", "یک", "دو", "سه", "چه", "پن", "جم"];
+const DAY_SHORT = WEEKDAYS_SHORT;
 interface PlanRow { id: string; weekday: number; subject: string | null; color: string | null; minutes: number; doneMinutes: number | null; note: string }
 
 function LiveTimer({ s }: { s: { status: string; plannedSeconds: number | null; elapsedMs: number } }) {
@@ -313,7 +313,7 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
               <p className="truncate text-[11.5px] font-medium text-ink">{hint.title}</p>
               <p className="truncate text-[10px] text-dim">{hint.tag}</p>
             </div>
-            <button type="button" className="btn btn-primary btn-sm !h-7 shrink-0 !px-2 !text-[10.5px]" disabled={busy} onClick={() => void hint.onApply()}>اعمال</button>
+            <button type="button" className="btn btn-primary btn-sm !h-7 shrink-0 !px-2 !text-[10.5px]" disabled={busy} onClick={() => { setDismissed(true); void hint.onApply(); }}>اعمال</button>
             <button type="button" className="shrink-0 text-dim" onClick={() => setDismissed(true)} aria-label="بستن پیشنهاد"><Icon name="x" size={14} /></button>
           </div>
         )}
@@ -373,7 +373,6 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
         </div>
         <div className="flex items-center gap-2">
           {picked !== null && picked !== today && <button type="button" className="btn btn-sm" onClick={() => setPicked(null)}>امروز</button>}
-          <Link href="/focus" className="btn btn-primary btn-sm"><Icon name="play" size={13} />شروع تمرکز</Link>
         </div>
       </div>
 
@@ -387,7 +386,7 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
                 <h2 className="section-title">برنامه هفتگی</h2>
                 <p className="mt-0.5 text-[11.5px] text-mute">{WEEKDAYS_FA[day]} · {dateFa(dates[day], { day: "numeric", month: "long" })}</p>
               </div>
-              <span className="chip !border-transparent !bg-accent/12 !text-accent">{fa(Math.round((weekDone / Math.max(1, weekMinutes)) * 100))}٪ هفته</span>
+              <span className="chip !border-transparent !bg-accent/12 !text-accent">{fa(weekMinutes)} دقیقه برنامه</span>
             </div>
 
             {plan.loading ? <Skeleton className="h-24" /> : (
@@ -483,12 +482,12 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
           {/* Weekly progress (mobile position mirrors the reference rail) */}
           <div className="m-card p-4 sm:p-5">
             <div className="section-head !mb-3">
-              <h2 className="section-title">پیشرفت هفته</h2>
+              <h2 className="section-title">نمای کلی</h2>
               <Link href="/stats" className="section-link !min-h-0 !px-0">جزئیات<Icon name="chevron" size={13} /></Link>
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="stat-cell !border-line !bg-raised/60">
-                <span className="stat-label"><Icon name="check" size={13} />جلسات کامل</span>
+                <span className="stat-label"><Icon name="check" size={13} />جلسات کامل (کل)</span>
                 <span className="stat-value">{fa(stats.data?.sessions.completed ?? 0)}</span>
               </div>
               <div className="stat-cell !border-line !bg-raised/60">
@@ -516,8 +515,8 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
               <span className={`pill ${session ? "!border-growth/40 !text-growth" : "!border-accent/30 !text-accent"}`}>{session ? (session.status === "running" ? "در حال اجرا" : "متوقف") : "آماده"}</span>
             </div>
             <div className="timer-display !border-line/60">
-              {session ? <LiveTimer key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
-              <p className="timer-label">{session?.intention || (session ? "جلسه جاری" : "پومودورو · ۲۵ دقیقه تمرکز")}</p>
+              {session ? <LiveTimer key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">{clock(me.prefs.pomodoro.focus * 60)}</p>}
+              <p className="timer-label">{session?.intention || (session ? "جلسه جاری" : `پومودورو · ${fa(me.prefs.pomodoro.focus)} دقیقه تمرکز`)}</p>
             </div>
             <div className="mt-2.5 grid grid-cols-[1fr_auto] gap-2">
               <Link href="/focus" className="btn btn-primary">{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
@@ -540,7 +539,7 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
                 <span className="mt-1 block text-[11px] text-dim">{hint.body}</span>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" className="btn btn-primary btn-sm flex-1" disabled={busy} onClick={() => void hint.onApply()}>{hint.applyLabel}</button>
+                <button type="button" className="btn btn-primary btn-sm flex-1" disabled={busy} onClick={() => { setDismissed(true); void hint.onApply(); }}>{hint.applyLabel}</button>
                 <button type="button" className="btn btn-sm" onClick={() => setDismissed(true)}>بستن</button>
               </div>
             </div>

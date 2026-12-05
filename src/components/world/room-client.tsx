@@ -6,6 +6,7 @@ import { AudioMixer } from "@/components/audio-mixer";
 import { Icon } from "@/components/icons";
 import { Button, Dropdown, ErrorState, MenuItem, Modal, Slider, Spinner, Switch, useToast, Field } from "@/components/ui";
 import { api, ApiError, exitRoom, openRoomStream, type RoomStreamLike } from "@/lib/client/api";
+import { markEntered } from "@/lib/client/entry";
 import { clock, fa, timeFa } from "@/lib/client/format";
 import { DEFAULT_AVATAR, type AvatarConfig, type UserPrefs } from "@/lib/shared/catalog";
 import { ENV_META, getLayout, isEnvId, type EnvId } from "@/lib/shared/world";
@@ -40,7 +41,7 @@ function Joystick({ w }: { w: WorldRef }) {
   );
 }
 
-export default function RoomClient({ roomId }: { roomId: string }) {
+export default function RoomClient({ roomId, intro = false }: { roomId: string; intro?: boolean }) {
   const { me, savePrefs, audio } = useApp();
   const router = useRouter();
   const toast = useToast();
@@ -59,6 +60,8 @@ export default function RoomClient({ roomId }: { roomId: string }) {
   const [now, setNow] = useState(Date.now());
   const [near, setNear] = useState<string | null>(null);
   const [seated, setSeated] = useState(false);
+  // true only when *this visit* sat down — a returning, already-seated visitor stays in the hall
+  const [satHere, setSatHere] = useState(false);
   const [panel, setPanel] = useState<Tab | null>(null);
   const [visible, setVisible] = useState(true);
   const [coarse, setCoarse] = useState(false);
@@ -188,6 +191,14 @@ export default function RoomClient({ roomId }: { roomId: string }) {
   const doneNotified = useRef(false);
   useEffect(() => { if (timer.status === "running" && remaining <= 0 && !doneNotified.current) { doneNotified.current = true; toast("تایمر مشترک اتاق تمام شد.", "ok"); } if (timer.status !== "running") doneNotified.current = false; }, [remaining, timer.status, toast]);
 
+  /* ── entry flow: sitting in the hall opens the app ── */
+  useEffect(() => {
+    if (!intro || !satHere) return;
+    markEntered();
+    const t = setTimeout(() => router.replace("/"), 750);
+    return () => clearTimeout(t);
+  }, [intro, satHere, router]);
+
   /* ── actions ── */
   const sit = useCallback(async () => {
     const w = world.current; if (!w || !w.nearSeat) return;
@@ -195,7 +206,7 @@ export default function RoomClient({ roomId }: { roomId: string }) {
     try {
       await post("/seat", { seatId: seat.id });
       w.local.state = "sitting"; w.local.seatId = seat.id; w.local.tx = seat.x; w.local.tz = seat.z; w.local.tryaw = seat.ry; w.seats[seat.id] = w.me;
-      setSeated(true);
+      setSeated(true); setSatHere(true);
     } catch (e) { toast((e as Error).message, "bad"); }
   }, [post, toast]);
   const stand = useCallback(async () => {
@@ -204,7 +215,7 @@ export default function RoomClient({ roomId }: { roomId: string }) {
     try {
       await post("/stand");
       if (seat) { w.local.state = "standing"; w.local.tx = seat.standX; w.local.tz = seat.standZ; delete w.seats[seat.id]; }
-      setSeated(false);
+      setSeated(false); setSatHere(false);
     } catch (e) { toast((e as Error).message, "bad"); }
   }, [post, toast]);
   const interact = useCallback(() => { if (world.current?.local.state === "sitting") void stand(); else void sit(); }, [sit, stand]);
@@ -280,7 +291,11 @@ export default function RoomClient({ roomId }: { roomId: string }) {
     try { await api("/focus/start", { body: { mode: "pomodoro", plannedSeconds: Math.max(60, timer.durationSec), roomId, intention: "مطالعه در اتاق " + (info?.name ?? "") } }); toast("جلسه تمرکز شخصی شروع شد. پیشرفت آن را در «مرکز تمرکز» ببینید.", "ok"); }
     catch (e) { toast(e instanceof ApiError ? e.message : "خطا", "bad"); }
   };
-  const exit = () => router.push("/world");
+  // Leaving during the entry flow must not trap the visitor in the hall (and must not re-trigger the gate).
+  const exit = () => {
+    if (intro) { markEntered(); router.replace("/"); return; }
+    router.push("/world");
+  };
 
   const tabs: { k: Tab; icon: "chat" | "users" | "timer" | "volume" | "gear"; label: string }[] = [
     { k: "chat", icon: "chat", label: "گفت‌وگو" }, { k: "people", icon: "users", label: "حاضرین" }, { k: "timer", icon: "timer", label: "تایمر" }, { k: "audio", icon: "volume", label: "صدا" }, { k: "view", icon: "gear", label: "نما" },
@@ -293,7 +308,7 @@ export default function RoomClient({ roomId }: { roomId: string }) {
       {/* top bar */}
       <div data-hud className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
         <div className="pointer-events-auto flex items-center gap-2">
-          <Button icon="logout" aria-label="خروج از اتاق" className="!bg-black/50 backdrop-blur" onClick={exit} />
+          <Button icon="logout" aria-label={intro ? "رفتن به داشبورد" : "خروج از اتاق"} className="!bg-black/50 backdrop-blur" onClick={exit} />
           <div className="rounded-xl border border-white/10 bg-black/50 px-3 py-1.5 backdrop-blur">
             <p className="max-w-40 truncate text-sm font-semibold sm:max-w-64">{info?.name}</p>
             <p className="text-[11px] text-mute">{meta.name}{info?.code && <button className="tech mr-2 text-accent" onClick={() => { void navigator.clipboard?.writeText(info.code!); toast("کد دعوت کپی شد.", "ok"); }} title="کپی کد دعوت">{info.code}</button>}</p>
@@ -314,8 +329,20 @@ export default function RoomClient({ roomId }: { roomId: string }) {
         </div>
       </div>
 
+      {intro && !satHere && (
+        <div data-hud role="status" className="pointer-events-none absolute inset-x-0 top-16 mx-auto w-fit max-w-[92%] rounded-2xl border border-accent/35 bg-black/70 px-4 py-2 text-center text-[12.5px] leading-relaxed text-ink backdrop-blur">
+          <span className="font-semibold text-accent">سالن مطالعه گروهی</span> — به یک صندلی بروید و «نشستن» را بزنید تا وارد برنامه شوید.
+        </div>
+      )}
+
+      {intro && satHere && (
+        <div data-hud role="status" className="pointer-events-none absolute inset-x-0 top-16 mx-auto w-fit max-w-[92%] rounded-2xl border border-ok/40 bg-black/70 px-4 py-2 text-center text-[12.5px] text-ink backdrop-blur">
+          خوش آمدید — در حال بازکردن برنامه…
+        </div>
+      )}
+
       {conn !== "ok" && (
-        <div data-hud role="status" className="absolute inset-x-0 top-20 mx-auto w-fit rounded-full border border-reward/40 bg-black/70 px-4 py-1.5 text-sm text-reward backdrop-blur">
+        <div data-hud role="status" className="absolute inset-x-0 top-[7.25rem] mx-auto w-fit rounded-full border border-reward/40 bg-black/70 px-4 py-1.5 text-sm text-reward backdrop-blur">
           {conn === "closed" ? <>اتصال قطع شد. <button className="underline" onClick={() => location.reload()}>اتصال دوباره</button></> : "در حال اتصال مجدد…"}
         </div>
       )}
