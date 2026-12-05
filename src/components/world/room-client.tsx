@@ -294,7 +294,7 @@ export default function RoomClient({ roomId, intro = false }: { roomId: string; 
   // Leaving during the entry flow must not trap the visitor in the hall (and must not re-trigger the gate).
   const exit = () => {
     if (intro) { markEntered(); router.replace("/"); return; }
-    router.push("/world");
+    router.push("/rooms");
   };
 
   const tabs: { k: Tab; icon: "chat" | "users" | "timer" | "volume" | "gear"; label: string }[] = [
