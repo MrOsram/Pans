@@ -53,11 +53,11 @@ export function Card({ children, className = "", pad = true, ...rest }: { childr
 export function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "ok" | "bad" | "reward" | "accent" | "growth" }) {
   const c = {
     default: "",
-    ok: "!border-ok/35 !text-ok !bg-ok/10",
-    bad: "!border-bad/35 !text-bad !bg-bad/10",
-    reward: "!border-reward/35 !text-reward !bg-reward/10",
-    accent: "!border-accent/35 !text-accent !bg-accent/10",
-    growth: "!border-growth/35 !text-growth !bg-growth/10",
+    ok: "!border-transparent !text-ok !bg-ok/12",
+    bad: "!border-transparent !text-bad !bg-bad/12",
+    reward: "!border-transparent !text-reward !bg-reward/12",
+    accent: "!border-transparent !text-accent !bg-accent/12",
+    growth: "!border-transparent !text-growth !bg-growth/12",
   }[tone];
   return <span className={`chip ${c}`}>{children}</span>;
 }
@@ -75,28 +75,19 @@ export function Kpi({ label, value, tag, foot, children, className = "" }: { lab
 }
 export function Progress({ value, tone = "accent", label }: { value: number; tone?: "accent" | "reward" | "ok" | "growth"; label?: string }) {
   const pct = Math.max(0, Math.min(100, value * 100));
-  const bg = {
-    accent: "bg-gradient-to-l from-accent/45 to-accent shadow-[0_0_12px_rgba(124,199,238,.45)]",
-    reward: "bg-gradient-to-l from-reward/45 to-reward shadow-[0_0_12px_rgba(223,193,132,.4)]",
-    ok: "bg-gradient-to-l from-ok/45 to-ok shadow-[0_0_12px_rgba(138,200,172,.4)]",
-    growth: "bg-gradient-to-l from-growth/45 to-growth shadow-[0_0_12px_rgba(169,155,232,.45)]",
-  }[tone];
+  const bg = { accent: "bg-accent", reward: "bg-reward", ok: "bg-ok", growth: "bg-growth" }[tone];
   return (
-    <div role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-1.5 w-full overflow-hidden rounded-full bg-input">
+    <div role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-1 w-full overflow-hidden rounded-full bg-bg">
       <div className={`h-full rounded-full ${bg} transition-[width] duration-500`} style={{ width: `${pct}%` }} />
     </div>
   );
 }
-export function PageHeader({ title, sub, actions, eyebrow }: { title: string; sub?: string; actions?: ReactNode; eyebrow?: string }) {
+export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="h-[3px] w-7 rounded-full bg-gradient-to-l from-accent to-growth" />
-          {eyebrow && <span className="tech text-[10px] tracking-[0.18em] text-dim">{eyebrow}</span>}
-        </div>
         <h1 className="h-page">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
+        {sub && <p className="mt-1 max-w-2xl text-xs text-mute">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -174,13 +165,13 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   if (!open || !mounted) return null;
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-0 anim-in sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`card anim-pop flex max-h-[92dvh] w-full flex-col rounded-b-none sm:rounded-b-[16px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`card anim-pop flex max-h-[92dvh] w-full flex-col rounded-b-none shadow-[0_24px_60px_rgba(3,6,12,.7)] sm:rounded-b-[20px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h2 id={titleId} className="h-section">{title}</h2>
           <Button variant="ghost" size="sm" icon="x" aria-label="بستن" onClick={onClose} />
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-start gap-2 border-t border-line px-5 py-3.5">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-start gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -261,25 +252,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function BarChart({ data, unit = "دقیقه", height = 140, labelEvery = 5, color = "var(--color-accent)", format }: { data: { label: string; value: number }[]; unit?: string; height?: number; labelEvery?: number; color?: string; format?: (v: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   const W = 100 / data.length;
-  const rawId = useId();
-  const gid = `bar-${rawId.replace(/[:]/g, "")}`;
   const vbH = height / 4;
   return (
     <div>
       <svg viewBox={`0 0 ${100} ${vbH}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`نمودار ستونی (${unit})`}>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="0" y2={vbH} gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={color} stopOpacity="0.95" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.22" />
-          </linearGradient>
-        </defs>
         {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2="100" y1={vbH * g} y2={vbH * g} stroke="rgba(168,182,202,.08)" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />)}
         <line x1="0" x2="100" y1={vbH} y2={vbH} stroke="rgba(124,199,238,.18)" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
         {data.map((d, i) => {
           const h = (d.value / max) * (vbH - 1.5);
-          const last = i === 0 || i === data.length - 1;
+          const last = i === data.length - 1;
           return (
-            <rect key={i} x={100 - (i + 1) * W + W * 0.2} width={W * 0.6} y={vbH - h} height={Math.max(h, d.value > 0 ? 0.7 : 0)} rx="0.9" fill={`url(#${gid})`} opacity={d.value ? (last ? 1 : 0.9) : 0}>
+            <rect key={i} x={100 - (i + 1) * W + W * 0.2} width={W * 0.6} y={vbH - h} height={Math.max(h, d.value > 0 ? 0.7 : 0)} rx="1" fill={color} opacity={d.value ? (last ? 1 : 0.82) : 0}>
               <title>{`${d.label}: ${format ? format(d.value) : d.value} ${unit}`}</title>
             </rect>
           );

@@ -14,7 +14,7 @@ function Preview({ id }: { id: EnvId }) {
   const t = getLayout(id).theme;
   const stars = Array.from({ length: 18 }, (_, i) => ({ x: (i * 53) % 100, y: (i * 29) % 45 }));
   return (
-    <div className="relative h-36 overflow-hidden rounded-t-[15px]" style={{ background: `linear-gradient(180deg, ${t.skyTop} 0%, ${t.skyBottom} 52%, ${t.floorColor} 52%, ${t.wall} 100%)` }} aria-hidden="true">
+    <div className="relative h-36 overflow-hidden" style={{ background: `linear-gradient(180deg, ${t.skyTop} 0%, ${t.skyBottom} 52%, ${t.floorColor} 52%, ${t.wall} 100%)` }} aria-hidden="true">
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 200 144" preserveAspectRatio="none">
         <rect x="0" y="74" width="200" height="70" fill={t.floorColor} opacity=".92" />
         {id === "grand_library" || id === "group_hall" || id === "night_lab" ? Array.from({ length: 9 }, (_, i) => <rect key={i} x={6 + i * 22} y={14} width="17" height="60" fill={t.trim} opacity=".85" />) : null}
