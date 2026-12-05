@@ -248,6 +248,8 @@ export function seed(): DemoState {
     for (let k = 0; k < count; k++) {
       const minutes = [15, 20, 25, 30, 45, 50, 60, 75][(i + k) % 8];
       const seconds = minutes * 60;
+      const subjectId = subjectsList[(i + k) % subjectsList.length];
+      const topicId = topics.find((t) => t.subjectId === subjectId)?.id ?? null;
       // today's sessions land a little earlier so the dashboard is never empty
       const startMs = i === 0
         ? Math.max(startOfLocalDay(SEED_MS) + 60_000, SEED_MS - (k + 1) * 50 * 60_000)
@@ -256,7 +258,7 @@ export function seed(): DemoState {
         id: uid(), userId: me.id, kind: "focus", mode: k % 2 === 0 ? "pomodoro" : "countdown",
         status: minutes >= 45 ? "completed" : k === 1 ? "stopped" : "completed",
         plannedSeconds: minutes >= 60 ? null : seconds, intention: k === 0 ? "تمرین ریاضی" : "",
-        subjectId: subjectsList[(i + k) % subjectsList.length], topicId: null, taskId: null, roomId: null,
+        subjectId, topicId, taskId: null, roomId: null,
         startedAt: iso(startMs), lastResumedAt: null, accumulatedMs: seconds * 1000,
         focusSeconds: seconds, endedAt: iso(startMs + seconds * 1000), xpAwarded: minutes, coinsAwarded: Math.floor(minutes / 5),
       });
