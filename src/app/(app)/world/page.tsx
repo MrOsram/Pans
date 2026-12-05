@@ -26,6 +26,7 @@ function Preview({ id }: { id: EnvId }) {
         {[60, 100, 140].map((x) => <rect key={x} x={x - 6} y="100" width="12" height="16" rx="2" fill={t.trim} opacity=".8" />)}
       </svg>
       <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent" />
+      <span className="absolute inset-x-0 bottom-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${t.trim}, transparent)`, opacity: 0.55 }} />
     </div>
   );
 }
@@ -50,7 +51,7 @@ export default function WorldPage() {
           const locked = me.user.level < m.unlockLevel;
           const l = getLayout(id);
           return (
-            <Card key={id} pad={false} className={`overflow-hidden ${locked ? "opacity-70" : ""}`}>
+            <Card key={id} pad={false} className={`card-hover overflow-hidden ${locked ? "opacity-70" : ""}`}>
               <Preview id={id} />
               <div className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">

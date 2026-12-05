@@ -40,7 +40,7 @@ export default function FriendsPage() {
   const FriendRow = ({ p }: { p: P }) => (
     <li className="flex items-center justify-between gap-3 py-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised font-bold text-accent">{p.displayName.slice(0, 1)}<span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-card ${p.online ? "bg-ok" : "bg-dim"}`} /></span>
+        <span className="avatar-circle relative h-10 w-10 shrink-0 text-sm">{p.displayName.slice(0, 1)}<span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-card ${p.online ? "bg-ok" : "bg-dim"}`} /></span>
         <div className="min-w-0"><p className="truncate font-medium">{p.displayName}</p><p className="tech ltr truncate text-start text-xs text-dim">@{p.username} · <span className="font-sans">سطح {fa(p.level)}</span></p>{p.room && <p className="truncate text-xs text-ok">در «{p.room.name}»</p>}</div>
       </div>
       <div className="flex shrink-0 items-center gap-1">

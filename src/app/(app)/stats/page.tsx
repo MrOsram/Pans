@@ -16,10 +16,10 @@ const DEF = {
 };
 function Metric({ label, value, def, sub }: { label: string; value: string; def: string; sub?: string }) {
   return (
-    <Card>
-      <div className="mb-2 flex items-center gap-1.5 text-xs text-mute">{label}<Tooltip text={def}><span tabIndex={0} className="cursor-help text-dim" aria-label={`تعریف: ${def}`}><Icon name="info" size={14} /></span></Tooltip></div>
-      <p className="num text-2xl font-semibold">{value}</p>
-      {sub && <p className="mt-1 text-xs text-dim">{sub}</p>}
+    <Card className="card-hover">
+      <div className="kpi-label">{label}<Tooltip text={def}><span tabIndex={0} className="cursor-help text-dim" aria-label={`تعریف: ${def}`}><Icon name="info" size={14} /></span></Tooltip></div>
+      <p className="kpi-value">{value}</p>
+      {sub && <p className="kpi-foot">{sub}</p>}
     </Card>
   );
 }

@@ -51,22 +51,50 @@ export function Card({ children, className = "", pad = true, ...rest }: { childr
   return <div {...rest} className={`card ${pad ? "card-pad" : ""} ${className}`}>{children}</div>;
 }
 export function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "ok" | "bad" | "reward" | "accent" | "growth" }) {
-  const c = { default: "", ok: "!border-ok/40 !text-ok", bad: "!border-bad/40 !text-bad", reward: "!border-reward/40 !text-reward", accent: "!border-accent/40 !text-accent", growth: "!border-growth/40 !text-growth" }[tone];
+  const c = {
+    default: "",
+    ok: "!border-ok/35 !text-ok !bg-ok/10",
+    bad: "!border-bad/35 !text-bad !bg-bad/10",
+    reward: "!border-reward/35 !text-reward !bg-reward/10",
+    accent: "!border-accent/35 !text-accent !bg-accent/10",
+    growth: "!border-growth/35 !text-growth !bg-growth/10",
+  }[tone];
   return <span className={`chip ${c}`}>{children}</span>;
+}
+
+/** KPI tile used across dashboards — reference-inspired card + tag + big value + footer. */
+export function Kpi({ label, value, tag, foot, children, className = "" }: { label: string; value: ReactNode; tag?: ReactNode; foot?: ReactNode; children?: ReactNode; className?: string }) {
+  return (
+    <div className={`card card-hover card-pad ${className}`}>
+      <div className="kpi-label"><span>{label}</span>{tag}</div>
+      <div className="kpi-value">{value}</div>
+      {children}
+      {foot && <div className="kpi-foot">{foot}</div>}
+    </div>
+  );
 }
 export function Progress({ value, tone = "accent", label }: { value: number; tone?: "accent" | "reward" | "ok" | "growth"; label?: string }) {
   const pct = Math.max(0, Math.min(100, value * 100));
-  const bg = { accent: "bg-accent", reward: "bg-reward", ok: "bg-ok", growth: "bg-growth" }[tone];
+  const bg = {
+    accent: "bg-gradient-to-l from-accent/45 to-accent shadow-[0_0_12px_rgba(124,199,238,.45)]",
+    reward: "bg-gradient-to-l from-reward/45 to-reward shadow-[0_0_12px_rgba(223,193,132,.4)]",
+    ok: "bg-gradient-to-l from-ok/45 to-ok shadow-[0_0_12px_rgba(138,200,172,.4)]",
+    growth: "bg-gradient-to-l from-growth/45 to-growth shadow-[0_0_12px_rgba(169,155,232,.45)]",
+  }[tone];
   return (
     <div role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-1.5 w-full overflow-hidden rounded-full bg-input">
       <div className={`h-full rounded-full ${bg} transition-[width] duration-500`} style={{ width: `${pct}%` }} />
     </div>
   );
 }
-export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
+export function PageHeader({ title, sub, actions, eyebrow }: { title: string; sub?: string; actions?: ReactNode; eyebrow?: string }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="h-[3px] w-7 rounded-full bg-gradient-to-l from-accent to-growth" />
+          {eyebrow && <span className="tech text-[10px] tracking-[0.18em] text-dim">{eyebrow}</span>}
+        </div>
         <h1 className="h-page">{title}</h1>
         {sub && <p className="mt-1 max-w-2xl text-sm text-mute">{sub}</p>}
       </div>
@@ -105,11 +133,11 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
 /* ───────── Tabs ───────── */
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; badge?: number }[]; value: T; onChange: (k: T) => void }) {
   return (
-    <div role="tablist" className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" className="seg">
       {tabs.map((t) => (
         <button key={t.key} role="tab" type="button" aria-selected={value === t.key} className="tab" onClick={() => onChange(t.key)}>
           {t.label}
-          {!!t.badge && <span className="num mr-1.5 rounded-full bg-accent px-1.5 text-[11px] text-bg">{t.badge}</span>}
+          {!!t.badge && <span className="num mr-1.5 rounded-full bg-accent/20 px-1.5 text-[11px] text-accent">{t.badge}</span>}
         </button>
       ))}
     </div>
@@ -233,14 +261,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function BarChart({ data, unit = "دقیقه", height = 140, labelEvery = 5, color = "var(--color-accent)", format }: { data: { label: string; value: number }[]; unit?: string; height?: number; labelEvery?: number; color?: string; format?: (v: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   const W = 100 / data.length;
+  const rawId = useId();
+  const gid = `bar-${rawId.replace(/[:]/g, "")}`;
+  const vbH = height / 4;
   return (
     <div>
-      <svg viewBox={`0 0 100 ${height / 4}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`نمودار ستونی (${unit})`}>
-        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2="100" y1={(height / 4) * g} y2={(height / 4) * g} stroke="rgba(168,182,202,.08)" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />)}
+      <svg viewBox={`0 0 ${100} ${vbH}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`نمودار ستونی (${unit})`}>
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2={vbH} gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={color} stopOpacity="0.95" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.22" />
+          </linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1="0" x2="100" y1={vbH * g} y2={vbH * g} stroke="rgba(168,182,202,.08)" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />)}
+        <line x1="0" x2="100" y1={vbH} y2={vbH} stroke="rgba(124,199,238,.18)" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
         {data.map((d, i) => {
-          const h = (d.value / max) * (height / 4 - 2);
+          const h = (d.value / max) * (vbH - 1.5);
+          const last = i === 0 || i === data.length - 1;
           return (
-            <rect key={i} x={100 - (i + 1) * W + W * 0.18} width={W * 0.64} y={height / 4 - h} height={Math.max(h, d.value > 0 ? 0.8 : 0)} rx="0.6" fill={color} opacity={d.value ? 0.9 : 0}>
+            <rect key={i} x={100 - (i + 1) * W + W * 0.2} width={W * 0.6} y={vbH - h} height={Math.max(h, d.value > 0 ? 0.7 : 0)} rx="0.9" fill={`url(#${gid})`} opacity={d.value ? (last ? 1 : 0.9) : 0}>
               <title>{`${d.label}: ${format ? format(d.value) : d.value} ${unit}`}</title>
             </rect>
           );
