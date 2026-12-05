@@ -49,7 +49,7 @@ export default function SettingsPage() {
           </div>
           <div className="mt-3 space-y-2">
             <DisplayModeRows />
-            <Link href="/world" className="btn btn-sm w-full"><Icon name="cube" size={14} />رفتن به سالن مطالعه</Link>
+            <Link href="/rooms" className="btn btn-sm w-full"><Icon name="door" size={14} />سالن مطالعه و اتاق‌ها</Link>
           </div>
         </Card>
         <Card><h2 className="h-section mb-1">حریم خصوصی</h2><div className="divide-y divide-line">

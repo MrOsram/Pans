@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { api, useApi } from "@/lib/client/api";
 import { dateFa, fa, relative } from "@/lib/client/format";
 import { AudioMixer } from "./audio-mixer";
-import { DisplayModeRows } from "./display-mode";
+import { useDisplayMode } from "./display-mode";
 import { useApp } from "./app-provider";
 import { Icon, type IconName } from "./icons";
 import { Dropdown, MenuItem, Modal } from "./ui";
@@ -16,7 +16,7 @@ const NAV: NavItem[] = [
   { href: "/", label: "خانه", short: "خانه", icon: "home", group: "space", mobile: true },
   { href: "/focus", label: "مرکز تمرکز", short: "تمرکز", icon: "timer", group: "space", mobile: true },
   { href: "/learn", label: "یادگیری و برنامه", short: "یادگیری", icon: "book", group: "learn", mobile: true, badge: "due" },
-  { href: "/world", label: "جهان سه‌بعدی", short: "جهان", icon: "cube", group: "space", mobile: true, badge: "live" },
+  { href: "/planner", label: "برنامه‌ریزی", short: "برنامه", icon: "calendar", group: "learn", mobile: true },
   { href: "/rooms", label: "اتاق‌های مطالعه", short: "اتاق‌ها", icon: "door", group: "space" },
   { href: "/stats", label: "آمار و تحلیل", short: "آمار", icon: "chart", group: "learn" },
   { href: "/friends", label: "دوستان و پارتی", short: "دوستان", icon: "users", group: "social" },
@@ -127,6 +127,17 @@ function NotificationBell({ compact }: { compact?: boolean }) {
   );
 }
 
+function FullscreenButton() {
+  const { isFullscreen, toggleFullscreen, supported } = useDisplayMode();
+  if (!supported) return null;
+  return (
+    <button type="button" onClick={() => void toggleFullscreen()} className="m-icon-btn !h-9 !w-9"
+      aria-label={isFullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"} title={isFullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}>
+      <Icon name="expand" size={16} />
+    </button>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -159,7 +170,6 @@ export function Shell({ children }: { children: ReactNode }) {
                     <Icon name={n.icon} size={16} />
                     <span className="truncate">{n.label}</span>
                     {n.badge === "due" && me.dueCards > 0 && <span className="nav-badge">{fa(me.dueCards)}</span>}
-                    {n.badge === "live" && <span className="nav-badge live">LIVE</span>}
                   </Link>
                 ))}
               </div>
@@ -199,6 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Icon name="flame" size={13} />
                 <span className="ltr">{fa(me.user.streak)}d</span>
               </span>
+              <FullscreenButton />
               <NotificationBell compact />
             </div>
           </div>
@@ -256,37 +267,28 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
 
       <Modal open={more} onClose={() => setMore(false)} title="بخش‌های بیشتر">
-        <div className="space-y-4">
-          <div className="m-tile flex items-center gap-3 p-3">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2.5 px-1">
             <span className="relative">
-              <span className="avatar-circle h-11 w-11 text-sm">{me.user.displayName.slice(0, 1)}</span>
+              <span className="avatar-circle h-9 w-9 text-[12px]">{me.user.displayName.slice(0, 1)}</span>
               <span className={`absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${connected ? "bg-ok" : "bg-bad"}`} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{me.user.displayName}</span>
-              <span className="tech block text-[11px] text-dim ltr">LVL {fa(me.user.level)} · {fa(me.user.xp)} XP · {fa(me.user.coins)} coins</span>
+              <span className="block truncate text-[13px] font-semibold text-ink">{me.user.displayName}</span>
+              <span className="tech block text-[10.5px] text-dim ltr">LVL {fa(me.user.level)} · {fa(me.user.xp)} XP</span>
             </span>
+            <Link href="/settings" onClick={() => setMore(false)} className="m-icon-btn !h-8 !w-8" aria-label="تنظیمات"><Icon name="gear" size={15} /></Link>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             {moreItems.map((n) => (
-              <Link key={n.href} href={n.href} onClick={() => setMore(false)} className="m-tile flex min-h-12 items-center gap-2.5 px-3 text-sm">
-                <Icon name={n.icon} size={18} className="text-growth" />{n.short}
+              <Link key={n.href} href={n.href} onClick={() => setMore(false)} className="m-tile flex min-h-11 items-center gap-2.5 px-3 text-[13px]">
+                <Icon name={n.icon} size={17} className="text-growth" />{n.short}
               </Link>
             ))}
           </div>
 
-          <div className="m-tile p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink"><Icon name="expand" size={14} />نمایش و نصب</p>
-            <DisplayModeRows />
-          </div>
-
-          <div className="m-tile p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink"><Icon name="volume" size={14} />مخلوط صدا</p>
-            <AudioMixer />
-          </div>
-
-          <button type="button" onClick={logout} className="btn btn-danger w-full"><Icon name="logout" size={16} />خروج از حساب</button>
+          <button type="button" onClick={logout} className="btn btn-danger w-full !min-h-10 !text-[13px]"><Icon name="logout" size={15} />خروج از حساب</button>
         </div>
       </Modal>
     </div>

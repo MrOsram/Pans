@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-provider";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { Badge, Button, Card, Empty, PageHeader, Progress, Skeleton, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/client/api";
 import { entryEnabled, hasEntered, markEntered } from "@/lib/client/entry";
 import { roomHref } from "@/lib/client/static-mode";
 import { clock, compactDuration, dateFa, fa, secondsLabel } from "@/lib/client/format";
 import { WEEKDAYS_FA, WEEKDAYS_SHORT } from "@/lib/shared/catalog";
+import { daysUntil, groupDeadlines, nextClass, nextExam, usePlanner, weekdayIndex } from "@/lib/client/planner";
 import { ENV_META, type EnvId } from "@/lib/shared/world";
 
 interface PlanItem { id: string; weekday: number; subject: string | null; color: string | null; minutes: number; doneMinutes: number | null; note: string }
@@ -129,14 +130,42 @@ export default function HomePage() {
     );
   }
 
-  const heroRoom = activeRooms.find((r) => r.online > 0) ?? activeRooms[0];
+  const plannerState = usePlanner();
+  const exam = nextExam(plannerState.exams);
+  const examDays = exam ? daysUntil(exam.date) : null;
+  const deadlineGroups = groupDeadlines(plannerState.deadlines);
+  const lateTasks = deadlineGroups.find((g) => g.key === "late")?.items ?? [];
+  const nextOpenTask = deadlineGroups[0]?.items[0] ?? null;
+  const classNext = nextClass(plannerState.classes, new Date());
+  const todayClasses = plannerState.classes.filter((c) => c.weekday === weekdayIndex(new Date())).length;
+
+  /* One clear "do this next" answer, so the dashboard never asks the user to decide. */
+  const nextAction: { href: string; icon: IconName; tone: string; title: string; sub: string; cta: string } = (() => {
+    if (lateTasks.length) {
+      const t = lateTasks[0];
+      return { href: "/planner", icon: "flag", tone: "text-bad", title: `${fa(lateTasks.length)} تکلیف عقب‌افتاده`, sub: `${t.title} · ${fa(Math.abs(daysUntil(t.due)))} روز تأخیر`, cta: "پیگیری" };
+    }
+    if (exam && examDays !== null && examDays <= 10) {
+      return { href: "/focus", icon: "calendar", tone: "text-reward", title: `تا ${exam.title}: ${examDays === 0 ? "امروز" : `${fa(examDays)} روز`}`, sub: "مرور و تمرین برای امتحان", cta: "تمرکز" };
+    }
+    if (due > 0) {
+      return { href: "/learn?tab=review", icon: "cards", tone: "text-growth", title: `${fa(due)} کارت آماده مرور`, sub: "مرور فاصله‌دار امروز", cta: "مرور" };
+    }
+    if (nextOpenTask) {
+      return { href: "/planner", icon: "note", tone: "text-accent", title: nextOpenTask.title, sub: `تحویل ${daysUntil(nextOpenTask.due) === 0 ? "امروز" : `${fa(Math.max(0, daysUntil(nextOpenTask.due)))} روز دیگر`} · ${nextOpenTask.subject || "عمومی"}`, cta: "تکالیف" };
+    }
+    if (classNext) {
+      return { href: "/planner", icon: "clock", tone: "text-accent", title: `کلاس بعدی: ${classNext.slot.title}`, sub: `${classNext.inDays === 0 ? "امروز" : `${fa(classNext.inDays)} روز دیگر`} · ${fa(classNext.slot.start)}`, cta: "برنامه" };
+    }
+    return { href: "/focus", icon: "timer", tone: "text-accent", title: "یک جلسه تمرکز شروع کن", sub: dayItems.length ? `${fa(dayItems.length)} جلسه برای امروز` : "برنامه امروز خالی است", cta: "شروع" };
+  })();
   const heroFrac = session?.plannedSeconds ? Math.min(1, session.elapsedMs / 1000 / session.plannedSeconds) : 0;
   const doneToday = dayItems.filter((p) => (p.doneMinutes ?? 0) >= p.minutes).length;
   const focusMinutes = me.prefs.pomodoro.focus;
   const quick = [
     { href: "/learn", icon: "book" as const, label: "یادگیری", meta: due ? `${fa(due)} مرور` : "برنامه هفته", tone: "text-growth" },
+    { href: "/planner", icon: "calendar" as const, label: "برنامه", meta: exam ? `${fa(examDays ?? 0)} روز تا امتحان` : `${fa(todayClasses)} کلاس امروز`, tone: "text-reward" },
     { href: "/rooms", icon: "door" as const, label: "اتاق‌ها", meta: rooms.data?.items.length ? `${fa(rooms.data.items.length)} اتاق` : "ساخت اتاق", tone: "text-accent" },
-    { href: "/world", icon: "cube" as const, label: "جهان", meta: online.length ? `${fa(online.length)} آنلاین` : "محیط‌ها", tone: "text-reward" },
     { href: "/stats", icon: "chart" as const, label: "آمار", meta: stats.data?.sessions.completed ? `${fa(stats.data.sessions.completed)} جلسه` : "روند هفته", tone: "text-ok" },
   ];
 
@@ -153,16 +182,6 @@ export default function HomePage() {
         </div>
 
         <div className="m-card shrink-0 overflow-hidden">
-          <Link href="/rooms" className="room-stage !h-[112px] block" aria-label="اتاق‌های مطالعه">
-            <div className="room-overlay">
-              <span className="room-title !text-[17px]">{heroRoom?.name ?? "سالن مطالعه"}</span>
-              {heroRoom ? (
-                <span className="room-presence"><span className="presence-dot" />{fa(heroRoom.online)} آنلاین</span>
-              ) : (
-                <span className="room-presence"><span className="presence-dot" />اتاق شخصی</span>
-              )}
-            </div>
-          </Link>
           <div className="flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
               <p className="truncate text-[10.5px] text-dim">{session ? (session.kind === "break" ? "استراحت — نفس بگیر" : session.intention || "جلسه تمرکز") : `پومودورو · ${fa(focusMinutes)} دقیقه`}</p>
@@ -178,6 +197,15 @@ export default function HomePage() {
             <Link href="/focus" className="cta !w-auto shrink-0 !px-4 !text-[13px]"><Icon name={session ? "pause" : "play"} size={14} />{session ? "ادامه" : "شروع"}</Link>
           </div>
         </div>
+
+        <Link href={nextAction.href} className="m-tile flex items-center gap-2.5 px-3 py-2">
+          <Icon name={nextAction.icon} size={16} className={`shrink-0 ${nextAction.tone}`} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[12px] font-medium text-ink">{nextAction.title}</span>
+            <span className="block truncate text-[10px] text-dim">{nextAction.sub}</span>
+          </span>
+          <span className="chip !h-6 shrink-0 !px-2 !text-[10px]">{nextAction.cta}</span>
+        </Link>
 
         <div className="today-strip !py-2.5">
           <div><span className="strip-val text-accent ltr">{hm(stats.data?.focus.todaySeconds ?? 0)}</span><span className="strip-lbl">تمرکز امروز</span></div>
@@ -232,9 +260,10 @@ export default function HomePage() {
       <div className="hidden lg:block">
       <PageHeader
         title={`${greet}، ${me.user.displayName}`}
-        sub="برنامه این هفته‌ات آماده است؛ یک جلسه انتخاب کن و تمرکز را شروع کن."
+        sub="امروز چه کاری از همه مهم‌تر است: مرور موعددار، تکلیف نزدیک، یا یک جلسه تمرکز؟"
         actions={<>
-          <Link href="/learn?tab=plan" className="btn btn-outline btn-sm"><Icon name="calendar" size={14} />برنامه هفتگی</Link>
+          <Link href="/planner" className="btn btn-outline btn-sm"><Icon name="calendar" size={14} />برنامه‌ریزی</Link>
+          <Link href="/learn?tab=plan" className="btn btn-outline btn-sm"><Icon name="book" size={14} />برنامه مطالعه</Link>
           <Link href="/focus" className="btn btn-primary btn-sm"><Icon name="play" size={13} />شروع تمرکز</Link>
         </>}
       />
@@ -337,6 +366,41 @@ export default function HomePage() {
               <Link href="/focus" className="btn btn-primary">{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
               <Link href="/stats" className="btn" aria-label="آمار تمرکز"><Icon name="chart" size={15} /></Link>
             </div>
+          </Card>
+
+          <Card>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="h-section">برنامه‌ریزی</h2>
+              <Link href="/planner" className="text-xs text-accent">مدیریت</Link>
+            </div>
+            {exam ? (
+              <div className="mb-3 rounded-[14px] border border-reward/30 bg-reward/8 px-3 py-2.5">
+                <p className="flex items-center justify-between gap-2 text-[13px] font-semibold text-ink">
+                  <span className="min-w-0 truncate">{exam.title}</span>
+                  <span className="chip !h-6 shrink-0 !border-transparent !bg-reward/15 !px-2 !text-[10.5px] !text-reward">{examDays === 0 ? "امروز" : `${fa(examDays ?? 0)} روز`}</span>
+                </p>
+                <p className="mt-0.5 text-[11px] text-dim">{exam.subject || "بدون درس"} · {dateFa(new Date(`${exam.date}T00:00:00`), { weekday: "short", day: "numeric", month: "long" })}{exam.time ? ` · ${fa(exam.time)}` : ""}</p>
+              </div>
+            ) : (
+              <p className="mb-3 text-xs text-mute">امتحانی ثبت نشده؛ با ثبت تاریخ، شمارش معکوس اینجا می‌آید.</p>
+            )}
+            {deadlineGroups.length ? (
+              <ul className="space-y-1.5">
+                {deadlineGroups.flatMap((g) => g.items).slice(0, 3).map((t) => {
+                  const d = daysUntil(t.due);
+                  return (
+                    <li key={t.id} className="flex items-center gap-2 text-xs">
+                      <Icon name="note" size={13} className={d < 0 ? "text-bad" : d === 0 ? "text-reward" : "text-accent"} />
+                      <span className="min-w-0 flex-1 truncate text-ink">{t.title}</span>
+                      <span className={`shrink-0 text-[10.5px] ${d < 0 ? "text-bad" : "text-dim"}`}>{d < 0 ? `${fa(Math.abs(d))} روز تأخیر` : d === 0 ? "امروز" : `${fa(d)} روز`}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-mute">تکلیفی در صف نیست.</p>
+            )}
+            {classNext && <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-2.5 text-[11px] text-dim"><Icon name="clock" size={12} />کلاس بعدی: {classNext.slot.title} · {classNext.inDays === 0 ? "امروز" : `${fa(classNext.inDays)} روز دیگر`} {fa(classNext.slot.start)}</p>}
           </Card>
 
           {!dismissed && (
