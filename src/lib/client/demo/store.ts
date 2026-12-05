@@ -20,7 +20,8 @@ import {
 import type { EnvId } from "@/lib/shared/world";
 
 export const STORE_KEY = "lalamoz.demo.v1";
-const VERSION = 1;
+/** bump to re-seed every visitor when the demo dataset changes */
+const VERSION = 2;
 
 export interface Profile {
   bio: string;
