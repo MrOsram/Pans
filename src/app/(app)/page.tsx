@@ -17,6 +17,10 @@ interface LiveSession { id: string; kind: "focus" | "break"; status: string; pla
 
 const TODAY = new Date();
 const DAY_SHORT = ["شن", "یک", "دو", "سه", "چه", "پن", "جم"];
+const hm = (seconds: number) => {
+  const m = Math.round(Math.max(0, seconds) / 60);
+  return m >= 60 ? `${fa(Math.floor(m / 60))}h ${fa(m % 60)}m` : `${fa(m)}m`;
+};
 
 function RoomThumb({ env }: { env: EnvId }) {
   const accent = ENV_META[env]?.accent ?? "#7CC7EE";
@@ -82,8 +86,103 @@ export default function HomePage() {
     } catch (e) { toast((e as Error).message, "bad"); }
   };
 
+  const heroRoom = activeRooms.find((r) => r.online > 0) ?? activeRooms[0];
+  const heroFrac = session?.plannedSeconds ? Math.min(1, session.elapsedMs / 1000 / session.plannedSeconds) : 0;
+  const weekMinutes = Math.round((stats.data?.focus.weekSeconds ?? 0) / 60);
+  const doneToday = dayItems.filter((p) => (p.doneMinutes ?? 0) >= p.minutes).length;
+  const quick = [
+    { href: "/focus", icon: "timer" as const, label: "تمرکز", meta: session ? "جلسه جاری" : "۲۵ دقیقه", tone: "text-accent" },
+    { href: "/learn", icon: "book" as const, label: "یادگیری", meta: due ? `${fa(due)} کارت موعددار` : "برنامه هفته", tone: "text-growth" },
+    { href: "/world", icon: "cube" as const, label: "جهان", meta: online.length ? `${fa(online.length)} آنلاین` : "محیط‌ها", tone: "text-reward" },
+    { href: "/stats", icon: "chart" as const, label: "آمار", meta: weekMinutes ? `${fa(weekMinutes)} دقیقه` : "این هفته", tone: "text-ok" },
+  ];
+
   return (
     <>
+      {/* ══ Mobile: single screen dashboard ══ */}
+      <div className="m-page lg:hidden">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10.5px] text-dim">{dateFa(TODAY, { weekday: "long", day: "numeric", month: "long" })}</p>
+            <h1 className="tech truncate text-[19px] font-semibold leading-snug text-ink">{greet}، {me.user.displayName}</h1>
+          </div>
+          {due > 0 && <Link href="/learn?tab=review" className="chip !border-reward/40 !bg-reward/10 !text-reward">{fa(due)} کارت مرور</Link>}
+        </div>
+
+        <div className="m-card shrink-0 overflow-hidden">
+          <Link href="/rooms" className="room-stage !h-[112px] block" aria-label="اتاق‌های مطالعه">
+            <div className="room-overlay">
+              <span className="room-title !text-[17px]">{heroRoom?.name ?? "سالن مطالعه"}</span>
+              <span className="room-presence"><span className="presence-dot" />{fa(heroRoom?.online ?? online.length)} آنلاین</span>
+            </div>
+          </Link>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-[10.5px] text-dim">{session ? (session.kind === "break" ? "استراحت — نفس بگیر" : session.intention || "جلسه تمرکز") : "پومودورو · ۲۵ دقیقه"}</p>
+              {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
+            </div>
+            <span className="relative grid h-11 w-11 shrink-0 place-items-center" aria-hidden="true">
+              <svg width="44" height="44" viewBox="0 0 48 48" className="-rotate-90">
+                <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-line)" strokeWidth="3" />
+                <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={125.66} strokeDashoffset={125.66 * (1 - heroFrac)} />
+              </svg>
+              <Icon name="play" size={13} className="absolute text-accent" />
+            </span>
+            <Link href="/focus" className="cta !w-auto shrink-0 !px-4 !text-[13px]"><Icon name={session ? "pause" : "play"} size={14} />{session ? "ادامه" : "شروع"}</Link>
+          </div>
+        </div>
+
+        <div className="today-strip !py-2.5">
+          <div><span className="strip-val text-accent ltr">{hm(stats.data?.focus.todaySeconds ?? 0)}</span><span className="strip-lbl">تمرکز امروز</span></div>
+          <div><span className="strip-val text-growth">{fa(doneToday)}<span className="text-[11px] text-mute">/{fa(dayItems.length)}</span></span><span className="strip-lbl">جلسه انجام‌شده</span></div>
+          <div><span className="strip-val text-reward ltr">{fa(me.user.streak)}d</span><span className="strip-lbl">رشته پیوسته</span></div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          {quick.map((q) => (
+            <Link key={q.href} href={q.href} className="m-tile flex flex-col items-center gap-1 px-1 py-2.5">
+              <Icon name={q.icon} size={18} className={q.tone} />
+              <span className="text-[11px] font-medium text-ink">{q.label}</span>
+              <span className="w-full truncate text-center text-[9.5px] text-dim">{q.meta}</span>
+            </Link>
+          ))}
+        </div>
+
+        <div className="m-card m-grow flex min-h-0 flex-col p-3">
+          <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
+            <h2 className="section-title">جلسات امروز</h2>
+            <Link href="/learn" className="section-link !min-h-0 !px-0">برنامه<Icon name="chevron" size={13} /></Link>
+          </div>
+          {plan.loading ? <Skeleton className="h-16" /> : !dayItems.length ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
+              <p className="text-xs text-mute">برای امروز جلسه‌ای ثبت نشده.</p>
+              <Link href="/learn" className="btn btn-sm btn-outline">افزودن به برنامه</Link>
+            </div>
+          ) : (
+            <ul className="m-scroll -mx-0.5 min-h-0 flex-1 space-y-1.5 px-0.5">
+              {dayItems.map((p) => {
+                const done = (p.doneMinutes ?? 0) >= p.minutes;
+                const current = (p.doneMinutes ?? 0) > 0 && !done;
+                return (
+                  <li key={p.id}>
+                    <Link href="/focus" className="m-tile flex items-center gap-2 px-2.5 py-2">
+                      <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: p.color ?? "var(--color-accent)" }} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[12px] font-medium ${done ? "text-mute line-through" : "text-ink"}`}>{p.note || p.subject || "جلسه مطالعه"}</span>
+                        <span className="block truncate text-[10px] text-dim">{p.subject ?? "عمومی"} · {fa(p.minutes)} دقیقه{done ? " · انجام شد" : current ? " · در حال انجام" : ""}</span>
+                      </span>
+                      <Icon name={done ? "check" : "play"} size={13} className={done ? "text-ok" : "text-accent"} />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* ══ Desktop ══ */}
+      <div className="hidden lg:block">
       <PageHeader
         title={`${greet}، ${me.user.displayName}`}
         sub="برنامه این هفته‌ات آماده است؛ یک جلسه انتخاب کن و تمرکز را شروع کن."
@@ -92,41 +191,6 @@ export default function HomePage() {
           <Link href="/focus" className="btn btn-primary btn-sm"><Icon name="play" size={13} />شروع تمرکز</Link>
         </>}
       />
-
-      {/* Mobile lead card — active room + live timer (reference-inspired) */}
-      {(() => {
-        const heroRoom = activeRooms.find((r) => r.online > 0) ?? activeRooms[0];
-        const frac = session?.plannedSeconds ? Math.min(1, session.elapsedMs / 1000 / session.plannedSeconds) : 0;
-        return (
-          <div className="m-card mb-4 overflow-hidden lg:hidden">
-            <div className="room-stage !h-[150px]">
-              <div className="room-overlay">
-                <h1 className="room-title">{heroRoom?.name ?? "سالن مطالعه"}</h1>
-                <span className="room-presence">
-                  <span className="presence-dot" />
-                  {fa(heroRoom?.online ?? online.length)} آنلاین
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-3 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] text-dim">{session ? (session.kind === "break" ? "استراحت" : session.intention || "جلسه تمرکز") : "پومودورو · ۲۵ دقیقه"}</p>
-                  {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
-                </div>
-                <span className="relative grid h-12 w-12 shrink-0 place-items-center" aria-hidden="true">
-                  <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90">
-                    <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-line)" strokeWidth="3" />
-                    <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={125.66} strokeDashoffset={125.66 * (1 - frac)} />
-                  </svg>
-                  <span className="absolute h-1.5 w-1.5 rounded-full bg-accent" />
-                </span>
-              </div>
-              <Link href="/focus" className="cta"><Icon name="play" size={15} />{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
-            </div>
-          </div>
-        );
-      })()}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_348px]">
         {/* Primary column */}
@@ -335,6 +399,7 @@ export default function HomePage() {
       </div>
 
       <p className="mt-5 text-[11px] text-dim">امروز {secondsLabel(stats.data?.focus.todaySeconds ?? 0)} تمرکز ثبت‌شده — فقط زمان واقعی تمرکز شمرده می‌شود.</p>
+      </div>
     </>
   );
 }

@@ -192,6 +192,7 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
   const [dismissed, setDismissed] = useState(false);
   const [draft, setDraft] = useState({ note: "", subjectId: "", minutes: 25 });
   const [busy, setBusy] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const today = plan.data?.today ?? 0;
   const day = picked ?? today;
@@ -262,9 +263,105 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
     };
   }, [me.dueCards, items, subjects, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const quickTabs: { key: TabKey; label: string; icon: "cards" | "target" | "note"; badge?: number }[] = [
+    { key: "review", label: "مرور", icon: "cards", badge: me.dueCards },
+    { key: "goals", label: "اهداف", icon: "target" },
+    { key: "notes", label: "یادداشت", icon: "note" },
+  ];
+
   return (
     <>
-      {/* Page heading (reference topbar) */}
+      {/* Mobile: one screen */}
+      <div className="m-page lg:hidden">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[10.5px] text-dim">{dateFa(dates[0], { day: "numeric", month: "short" })} — {dateFa(dates[6], { day: "numeric", month: "short" })}</p>
+            <h2 className="tech truncate text-[19px] font-semibold leading-snug text-ink">برنامه مطالعه</h2>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {picked !== null && picked !== today && <button type="button" className="chip !h-8 !border-line !bg-raised" onClick={() => setPicked(null)}>امروز</button>}
+            <button type="button" className="m-icon-btn !h-8 !w-8" onClick={() => setAddOpen(true)} aria-label="افزودن جلسه"><Icon name="plus" size={16} /></button>
+          </div>
+        </div>
+
+        <div className="m-card p-2.5">
+          <div className="week-grid" role="tablist" aria-label="روزهای هفته">
+            {dates.map((d, i) => {
+              const cellItems = items.filter((p) => p.weekday === i);
+              const doneAll = i === today && cellItems.length > 0 && cellItems.every((p) => (p.doneMinutes ?? 0) >= p.minutes);
+              return (
+                <button key={i} type="button" role="tab" aria-selected={day === i} className="day-cell !gap-1 !py-1.5" onClick={() => setPicked(i)} aria-label={WEEKDAYS_FA[i]}>
+                  <span className="day-letter">{DAY_SHORT[i]}</span>
+                  <span className="day-num">{dateFa(d, { day: "numeric" })}</span>
+                  {doneAll ? (
+                    <span className="day-tag !bg-ok/15 !px-1 !text-ok">✓</span>
+                  ) : cellItems.length ? (
+                    <span className="day-dots">{cellItems.slice(0, 3).map((p) => <span key={p.id} className="dot" style={{ background: p.color ?? "var(--color-accent)" }} />)}</span>
+                  ) : (
+                    <span className="day-dots"><span className="h-1 w-1 rounded-full bg-line-strong" /></span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {!dismissed && !plan.loading && !subs.loading && (
+          <div className="m-card flex items-center gap-2 px-2.5 py-2">
+            <span className="ai-icon !h-6 !w-6 shrink-0" aria-hidden="true"><Icon name="target" size={13} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11.5px] font-medium text-ink">{hint.title}</p>
+              <p className="truncate text-[10px] text-dim">{hint.tag}</p>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm !h-7 shrink-0 !px-2 !text-[10.5px]" disabled={busy} onClick={() => void hint.onApply()}>اعمال</button>
+            <button type="button" className="shrink-0 text-dim" onClick={() => setDismissed(true)} aria-label="بستن پیشنهاد"><Icon name="x" size={14} /></button>
+          </div>
+        )}
+
+        <div className="m-card m-grow flex min-h-0 flex-col p-2.5">
+          <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
+            <h2 className="section-title">جلسات {day === today ? "امروز" : WEEKDAYS_FA[day]}</h2>
+            <span className="text-[10.5px] text-dim"><span className="num">{fa(dayItems.length)}</span> جلسه · <span className="num">{fa(dayMinutes)}</span> دقیقه</span>
+          </div>
+          {plan.loading ? <Skeleton className="h-20" /> : !dayItems.length ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center">
+              <p className="text-xs text-mute">برای این روز جلسه‌ای نیست.</p>
+              <button type="button" className="btn btn-sm btn-outline" onClick={() => setAddOpen(true)}><Icon name="plus" size={13} />افزودن جلسه</button>
+            </div>
+          ) : (
+            <ul className="m-scroll min-h-0 flex-1 space-y-1.5">
+              {dayItems.map((p) => {
+                const done = day === today && (p.doneMinutes ?? 0) >= p.minutes;
+                const current = day === today && (p.doneMinutes ?? 0) > 0 && !done;
+                return (
+                  <li key={p.id} className="m-tile flex items-center gap-2 px-2.5 py-2">
+                    <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: p.color ?? "var(--color-accent)" }} />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[12px] font-medium ${done ? "text-mute line-through" : "text-ink"}`}>{p.note || p.subject || "جلسه مطالعه"}</span>
+                      <span className="block truncate text-[10px] text-dim">{p.subject ?? "عمومی"} · {fa(p.minutes)} دقیقه{current ? " · در حال انجام" : ""}</span>
+                    </span>
+                    <Link href="/focus" className="focus-trigger !h-7 !w-7 shrink-0" aria-label="شروع تمرکز"><Icon name="play" size={12} /></Link>
+                    <button type="button" onClick={() => remove(p.id)} className="grid h-7 w-6 shrink-0 place-items-center rounded-lg text-dim active:text-bad" aria-label="حذف جلسه"><Icon name="x" size={13} /></button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="grid shrink-0 grid-cols-3 gap-2">
+          {quickTabs.map((q) => (
+            <button key={q.key} type="button" onClick={() => onOpenTab(q.key)} className="m-tile flex items-center justify-center gap-1.5 py-2 text-[11px] text-ink">
+              <Icon name={q.icon} size={14} className="text-mute" />{q.label}
+              {!!q.badge && <span className="num rounded-full bg-reward/15 px-1.5 text-[9.5px] text-reward">{fa(q.badge)}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Desktop */}
+      <div className="hidden lg:block">
+
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="section-title !text-[17px]">برنامه هفته</h2>
@@ -485,7 +582,38 @@ function StudyPlan({ onOpenTab }: { onOpenTab: (t: TabKey) => void }) {
           </div>
         </aside>
       </div>
+    
+      </div>
+
+      <QuickAdd open={addOpen} onClose={() => setAddOpen(false)} draft={draft} setDraft={setDraft} subjects={subjects} busy={busy} onSubmit={() => { setAddOpen(false); void add(); }} />
     </>
+  );
+}
+
+/* Mobile quick-add sheet (used by the planner view) */
+function QuickAdd({ open, onClose, draft, setDraft, subjects, busy, onSubmit }: {
+  open: boolean; onClose: () => void; subjects: { id: string; name: string }[];
+  draft: { note: string; subjectId: string; minutes: number }; setDraft: (d: { note: string; subjectId: string; minutes: number }) => void;
+  busy: boolean; onSubmit: () => void;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title="جلسه جدید" footer={<><Button variant="primary" loading={busy} onClick={onSubmit}>افزودن به برنامه</Button><Button variant="ghost" onClick={onClose}>بستن</Button></>}>
+      <div className="space-y-3">
+        <Field label="موضوع یا فصل"><input className="input" maxLength={120} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder="مثلاً: مشتق — تمرین فصل ۳" /></Field>
+        <Field label="درس">
+          <select className="input" value={draft.subjectId} onChange={(e) => setDraft({ ...draft, subjectId: e.target.value })}>
+            <option value="">بدون موضوع</option>
+            {subjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </Field>
+        <Field label="مدت (دقیقه)"><input className="input num" type="number" min={5} max={720} value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Math.max(5, Math.min(720, Number(e.target.value) || 5)) })} /></Field>
+        <div className="flex gap-1.5">
+          {[25, 50, 90].map((m) => (
+            <button key={m} type="button" onClick={() => setDraft({ ...draft, minutes: m })} aria-pressed={draft.minutes === m} className={`chip ${draft.minutes === m ? "!border-accent/60 !bg-accent/12 !text-accent" : ""}`}>{fa(m)} دقیقه</button>
+          ))}
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -523,7 +651,14 @@ function LearnInner() {
   const set = (k: TabKey) => router.replace(`/learn?tab=${k}`, { scroll: false });
   return (
     <>
-      <PageHeader title="یادگیری و برنامه" sub="برنامه هفتگی، مرور فاصله‌دار، فلش‌کارت‌ها، موضوع‌ها و هدف‌ها — همه بر پایه جلسه‌های واقعی." />
+      <div className="max-lg:hidden">
+        <PageHeader title="یادگیری و برنامه" sub="برنامه هفتگی، مرور فاصله‌دار، فلش‌کارت‌ها، موضوع‌ها و هدف‌ها — همه بر پایه جلسه‌های واقعی." />
+      </div>
+      {tab !== "plan" && (
+        <h1 className="tech mb-2 text-[19px] font-semibold leading-snug text-ink lg:hidden">
+          {{ review: "مرور", cards: "فلش‌کارت‌ها", subjects: "موضوع‌ها", goals: "اهداف", notes: "یادداشت‌ها" }[tab as Exclude<TabKey, "plan">]}
+        </h1>
+      )}
       <Tabs<TabKey> value={tab} onChange={set} tabs={[
         { key: "plan", label: "برنامه هفتگی" },
         { key: "review", label: "مرور", badge: me.dueCards },
