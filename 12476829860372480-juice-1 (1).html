@@ -1,0 +1,2803 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherStudy — Virtual Study World</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      /* Brief Color Palette */
+      --bg-main: #090F1A;
+      --bg-input: #0D1522;
+      --bg-card: #121C2B;
+      --bg-card-2: #172335;
+      --text-main: #E6EDF7;
+      --text-secondary: #A8B6CA;
+      --text-muted: #76879F;
+      --accent-primary: #7CC7EE;
+      --accent-growth: #A99BE8;
+      --accent-rewards: #DFC184;
+      --accent-success: #8AC8AC;
+      --accent-warning: #E9959E;
+
+      /* Reference-inspired borders, glows & shadows */
+      --border-subtle: rgba(124, 199, 238, 0.14);
+      --border-strong: rgba(124, 199, 238, 0.28);
+      --glow-cyan: rgba(124, 199, 238, 0.12);
+      --glow-purple: rgba(169, 155, 232, 0.12);
+      --shadow-card: 0 12px 32px rgba(3, 6, 12, 0.55);
+      --shadow-panel: 0 20px 60px rgba(3, 6, 12, 0.65);
+
+      /* Radii & Typography */
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 18px;
+      --font-display: 'Chakra Petch', 'Vazirmatn', sans-serif;
+      --font-body: 'Inter', 'Vazirmatn', sans-serif;
+      --font-fa: 'Vazirmatn', 'Inter', sans-serif;
+
+      --sidebar-w: 248px;
+      --topbar-h: 64px;
+    }
+
+    html[dir="rtl"] {
+      --font-display: 'Vazirmatn', 'Chakra Petch', sans-serif;
+      --font-body: 'Vazirmatn', 'Inter', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient atmospheric glows (Reference-inspired) */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(640px 420px at 18% 10%, rgba(124, 199, 238, 0.08), transparent 70%),
+        radial-gradient(560px 380px at 84% 18%, rgba(169, 155, 232, 0.07), transparent 70%),
+        radial-gradient(600px 400px at 50% 90%, rgba(124, 199, 238, 0.04), transparent 70%);
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Fixed Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      inset-inline-start: 0;
+      width: var(--sidebar-w);
+      background: rgba(13, 21, 34, 0.92);
+      backdrop-filter: blur(16px);
+      border-inline-end: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+
+    .brand {
+      height: var(--topbar-h);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--accent-primary);
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text-main);
+    }
+
+    .brand-tag {
+      font-family: var(--font-display);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(124, 199, 238, 0.12);
+      color: var(--accent-primary);
+      border: 1px solid rgba(124, 199, 238, 0.25);
+      margin-inline-start: auto;
+    }
+
+    .nav-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-group-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 12px 12px 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: start;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .nav-item svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    .nav-item:hover {
+      background: rgba(23, 35, 53, 0.7);
+      color: var(--text-main);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(124, 199, 238, 0.14), rgba(169, 155, 232, 0.08));
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .nav-item.active svg {
+      color: var(--accent-primary);
+      opacity: 1;
+    }
+
+    .nav-badge {
+      margin-inline-start: auto;
+      font-family: var(--font-display);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(138, 200, 172, 0.16);
+      color: var(--accent-success);
+      border: 1px solid rgba(138, 200, 172, 0.25);
+    }
+
+    .sidebar-footer {
+      padding: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .mini-timer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.18s ease;
+    }
+
+    .mini-timer-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .mini-timer-time {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-main);
+      letter-spacing: 0.03em;
+    }
+
+    .mini-timer-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-success);
+      display: inline-block;
+      box-shadow: 0 0 8px rgba(138, 200, 172, 0.6);
+    }
+    .status-dot.studying { background: var(--accent-primary); box-shadow: 0 0 8px rgba(124, 199, 238, 0.6); }
+    .status-dot.away { background: var(--accent-rewards); box-shadow: none; }
+    .status-dot.offline { background: var(--text-muted); box-shadow: none; }
+
+    /* Main Content Area */
+    .main-area {
+      flex: 1;
+      margin-inline-start: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Sticky Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      height: var(--topbar-h);
+      padding: 0 28px;
+      background: rgba(9, 15, 26, 0.84);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .page-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+      background: var(--bg-card-2);
+    }
+
+    .notif-badge {
+      position: absolute;
+      top: 6px;
+      inset-inline-end: 7px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-warning);
+      border: 2px solid var(--bg-card);
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 12px 4px 6px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: border-color 0.16s ease;
+    }
+
+    .user-chip:hover { border-color: var(--border-strong); }
+
+    .avatar-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-growth));
+      color: #090F1A;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .user-chip-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .user-chip-name { font-size: 13px; font-weight: 600; color: var(--text-main); }
+    .user-chip-lvl { font-family: var(--font-display); font-size: 11px; color: var(--accent-rewards); }
+
+    /* Views Container */
+    .views-container {
+      flex: 1;
+      padding: 24px 28px 40px;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeSlideIn 0.28s ease;
+    }
+
+    .view-section.active { display: block; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Common UI Components */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-2 {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, rgba(124, 199, 238, 0.28), rgba(124, 199, 238, 0.14));
+      border-color: rgba(124, 199, 238, 0.5);
+      color: var(--text-main);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, rgba(124, 199, 238, 0.38), rgba(124, 199, 238, 0.2));
+      border-color: var(--accent-primary);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card-2);
+      border-color: var(--border-subtle);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background: rgba(23, 35, 53, 0.95);
+    }
+
+    .btn-danger {
+      background: rgba(233, 149, 158, 0.12);
+      border-color: rgba(233, 149, 158, 0.35);
+      color: var(--accent-warning);
+    }
+
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 12px; }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 13px;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.16s ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent-primary);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 500;
+      background: rgba(124, 199, 238, 0.12);
+      color: var(--accent-primary);
+      border: 1px solid rgba(124, 199, 238, 0.25);
+    }
+
+    .tag.purple { background: rgba(169, 155, 232, 0.14); color: var(--accent-growth); border-color: rgba(169, 155, 232, 0.28); }
+    .tag.gold { background: rgba(223, 193, 132, 0.14); color: var(--accent-rewards); border-color: rgba(223, 193, 132, 0.28); }
+    .tag.green { background: rgba(138, 200, 172, 0.14); color: var(--accent-success); border-color: rgba(138, 200, 172, 0.28); }
+    .tag.red { background: rgba(233, 149, 158, 0.14); color: var(--accent-warning); border-color: rgba(233, 149, 158, 0.28); }
+
+    /* Grid Helpers */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-home { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-top: 20px; }
+
+    /* Stat KPI Card */
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-top: 8px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(168, 182, 202, 0.14);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-growth));
+      transition: width 0.4s ease;
+    }
+
+    /* 3D Virtual World Viewport */
+    .world-layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+      height: calc(100vh - 130px);
+      min-height: 540px;
+    }
+
+    .world-stage {
+      position: relative;
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      background: #060A12;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-panel);
+    }
+
+    #world-canvas-container, #world-2d-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #world-2d-canvas {
+      display: none;
+      background: #090F1A;
+    }
+
+    .world-hud-top {
+      position: absolute;
+      top: 14px;
+      inset-inline: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: var(--radius-md);
+      background: rgba(9, 15, 26, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .world-hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      inset-inline: 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 12px;
+    }
+
+    .world-controls-hint {
+      pointer-events: auto;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(9, 15, 26, 0.76);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .world-controls-hint kbd {
+      font-family: var(--font-display);
+      background: var(--bg-card-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--accent-primary);
+      font-size: 11px;
+    }
+
+    .world-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .mobile-dpad {
+      display: none;
+      position: absolute;
+      bottom: 62px;
+      inset-inline-start: 14px;
+      grid-template-columns: repeat(3, 38px);
+      grid-template-rows: repeat(2, 38px);
+      gap: 4px;
+      pointer-events: auto;
+    }
+
+    .dpad-btn {
+      background: rgba(18, 28, 43, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* World Side Panel (Participants & Chat) */
+    .world-side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-inline-end: 4px;
+      margin-bottom: 12px;
+      max-height: 300px;
+    }
+
+    .chat-msg {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+
+    .chat-msg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 3px;
+      font-size: 11px;
+    }
+
+    .chat-msg-author { font-weight: 600; color: var(--accent-primary); }
+    .chat-msg-time { color: var(--text-muted); font-family: var(--font-display); }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Study Room Cards (Reference-inspired) */
+    .room-card {
+      display: flex;
+      gap: 14px;
+      padding: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .room-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .room-thumb {
+      width: 112px;
+      height: 94px;
+      border-radius: var(--radius-md);
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .room-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .room-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .room-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      flex: 1;
+    }
+
+    .room-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Focus Timer Dial (Juice-1 Signature Dial) */
+    .focus-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .dial-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 20px;
+      position: relative;
+    }
+
+    .dial-svg {
+      width: 280px;
+      height: 280px;
+      overflow: visible;
+    }
+
+    .dial-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -62%);
+      text-align: center;
+    }
+
+    .dial-time {
+      font-family: var(--font-display);
+      font-size: 48px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .dial-phase {
+      font-size: 12px;
+      color: var(--accent-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 4px;
+      font-family: var(--font-display);
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .mode-tab {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab.active {
+      background: var(--bg-card-2);
+      color: var(--accent-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Avatar Customizer */
+    .avatar-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+    }
+
+    .avatar-stage {
+      height: 360px;
+      border-radius: var(--radius-lg);
+      background: radial-gradient(circle at 50% 45%, rgba(124, 199, 238, 0.14), #090F1A 75%);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .swatch-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+
+    /* Statistics Charts (Reference-inspired) */
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 180px;
+      padding-top: 20px;
+      gap: 10px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .bar-fill {
+      width: 26px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(180deg, var(--accent-primary), rgba(124, 199, 238, 0.25));
+      transition: height 0.5s ease;
+      min-height: 6px;
+    }
+
+    .bar-fill.today {
+      background: linear-gradient(180deg, var(--accent-growth), rgba(169, 155, 232, 0.28));
+    }
+
+    .bar-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1;
+      border-radius: 4px;
+      background: rgba(168, 182, 202, 0.12);
+      border: 1px solid rgba(168, 182, 202, 0.08);
+    }
+
+    .cal-cell.lvl-1 { background: rgba(124, 199, 238, 0.28); }
+    .cal-cell.lvl-2 { background: rgba(124, 199, 238, 0.58); }
+    .cal-cell.lvl-3 { background: var(--accent-primary); }
+
+    /* Friend & Party Rows */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card-2);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .list-row + .list-row { margin-top: 10px; }
+
+    .friend-img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--border-strong);
+    }
+
+    /* Notification Drawer & Modals */
+    .drawer {
+      position: fixed;
+      top: var(--topbar-h);
+      inset-inline-end: 20px;
+      width: 340px;
+      max-height: 440px;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      padding: 16px;
+      z-index: 60;
+      display: none;
+    }
+
+    .drawer.open { display: block; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      inset-inline-end: 22px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--accent-primary);
+      color: var(--text-main);
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      font-size: 13px;
+      z-index: 90;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .world-layout { grid-template-columns: 1fr; height: auto; }
+      .world-stage { height: 460px; }
+      .focus-layout, .grid-home, .avatar-layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 820px) {
+      .sidebar {
+        transform: translateX(-100%);
+      }
+      html[dir="rtl"] .sidebar {
+        transform: translateX(100%);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .main-area {
+        margin-inline-start: 0;
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+      .topbar { padding: 0 16px; }
+      .views-container { padding: 18px 16px 32px; }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .room-pill { display: none; }
+      .mobile-dpad { display: grid; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Fixed Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Main Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(-24 12 12)" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <span class="brand-name">AetherStudy</span>
+        <span class="brand-tag">3D</span>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <div class="nav-group-label" data-i18n="nav_workspace">Workspace</div>
+        <button class="nav-item active" data-view="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span data-i18n="nav_home">Home</span>
+        </button>
+        <button class="nav-item" data-view="world">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
+          <span data-i18n="nav_world">Virtual World</span>
+          <span class="nav-badge">LIVE</span>
+        </button>
+        <button class="nav-item" data-view="rooms">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          <span data-i18n="nav_rooms">Study Rooms</span>
+        </button>
+        <button class="nav-item" data-view="focus">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="15" y2="15"/><line x1="9" y1="3" x2="15" y2="3"/></svg>
+          <span data-i18n="nav_focus">Focus Center</span>
+        </button>
+
+        <div class="nav-group-label" data-i18n="nav_social">Social</div>
+        <button class="nav-item" data-view="parties">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M14 19a4.5 4.5 0 0 1 7 0"/></svg>
+          <span data-i18n="nav_parties">Parties</span>
+        </button>
+        <button class="nav-item" data-view="friends">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20a7 7 0 0 1 14 0"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+          <span data-i18n="nav_friends">Friends</span>
+          <span class="nav-badge" id="friends-online-badge">3</span>
+        </button>
+
+        <div class="nav-group-label" data-i18n="nav_identity">Identity & Growth</div>
+        <button class="nav-item" data-view="avatar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+          <span data-i18n="nav_avatar">Avatar</span>
+        </button>
+        <button class="nav-item" data-view="missions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+          <span data-i18n="nav_missions">Missions</span>
+        </button>
+        <button class="nav-item" data-view="stats">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="19" y1="20" x2="19" y2="10"/></svg>
+          <span data-i18n="nav_stats">Statistics</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+          <span data-i18n="nav_settings">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-timer-card" onclick="switchView('focus')" title="Open Focus Center">
+          <div>
+            <div class="mini-timer-time" id="sidebar-timer">25:00</div>
+            <div class="mini-timer-label" id="sidebar-timer-status">Pomodoro · Ready</div>
+          </div>
+          <span class="status-dot studying" id="sidebar-timer-dot"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Sticky Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <h1 class="page-title" id="topbar-title">Home</h1>
+          <div class="room-pill">
+            <span class="status-dot"></span>
+            <span id="topbar-room-name">Silent Library · 18 online</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="btn btn-secondary btn-sm" id="lang-toggle-btn" title="Switch Language">EN / FA</button>
+          <button class="icon-btn" id="notif-btn" aria-label="Notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-badge" id="notif-badge"></span>
+          </button>
+          <div class="user-chip" onclick="switchView('avatar')">
+            <div class="avatar-circle" id="user-initial">Y</div>
+            <div class="user-chip-info">
+              <span class="user-chip-name" id="user-display-name">You</span>
+              <span class="user-chip-lvl" id="user-lvl-label">Lvl 3 · 1,280 XP</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <main class="views-container">
+
+        <!-- 1. HOME VIEW -->
+        <section class="view-section active" id="view-home">
+          <div class="grid-4">
+            <div class="card">
+              <div class="kpi-label"><span>Today's Focus</span><span class="tag">Goal: 2h</span></div>
+              <div class="kpi-value" id="home-today-focus">50m</div>
+              <div class="progress-bar"><div class="progress-fill" id="home-goal-bar" style="width: 42%"></div></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Study Streak</span><span class="tag gold">Active</span></div>
+              <div class="kpi-value" id="home-streak">12 Days</div>
+              <div class="card-sub">Keep going — complete 1 session today</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Total Focus Time</span><span class="tag purple">All Time</span></div>
+              <div class="kpi-value" id="home-total-focus">8h 24m</div>
+              <div class="card-sub" id="home-sessions-count">19 completed sessions</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Current World</span><span class="tag green">Connected</span></div>
+              <div class="kpi-value" style="font-size: 20px; margin-top: 12px;" id="home-current-room">Silent Library</div>
+              <div style="margin-top: 10px;">
+                <button class="btn btn-primary btn-sm" onclick="switchView('world')">Enter 3D World →</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-home">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Active Study Rooms</div>
+                  <div class="card-sub">Jump directly into a 3D environment with synchronized timers</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="switchView('rooms')">Browse All</button>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 12px;" id="home-rooms-list"></div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 18px;">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">Friends Online</div>
+                    <div class="card-sub">Real-time presence</div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" onclick="switchView('friends')">Manage</button>
+                </div>
+                <div id="home-friends-list"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Quick Focus Session</div>
+                  <span class="tag">Pomodoro</span>
+                </div>
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+                  Start a validated 25-minute deep work block. Your progress is recorded automatically.
+                </p>
+                <div style="display: flex; gap: 10px;">
+                  <button class="btn btn-primary" onclick="switchView('focus'); startTimer();">Start 25m Session</button>
+                  <button class="btn btn-secondary" onclick="switchView('parties')">Join Party</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. VIRTUAL WORLD VIEW (REAL THREE.JS 3D LIBRARY + 2D FALLBACK) -->
+        <section class="view-section" id="view-world">
+          <div class="world-layout">
+            <div class="world-stage" role="img" aria-label="Interactive 3D Virtual Study Library with desks, bookshelves, ambient lighting, and multiplayer avatars">
+              <div id="world-canvas-container"></div>
+              <canvas id="world-2d-canvas"></canvas>
+
+              <div class="world-hud-top">
+                <div class="hud-pill">
+                  <span class="status-dot"></span>
+                  <strong id="world-room-label">Silent Library</strong>
+                  <span style="color: var(--text-muted);">·</span>
+                  <span id="world-seat-status" style="color: var(--accent-primary);">Standing</span>
+                </div>
+                <div class="hud-pill">
+                  <span style="font-family: var(--font-display); font-weight: 600;" id="world-timer-hud">25:00</span>
+                  <button class="btn btn-primary btn-sm" style="height: 26px; padding: 0 10px;" onclick="toggleTimer()" id="world-timer-btn">Start</button>
+                  <button class="btn btn-secondary btn-sm" style="height: 26px; padding: 0 10px;" onclick="toggle2DFallback()" id="toggle-2d-btn">2D Mode</button>
+                </div>
+              </div>
+
+              <!-- Mobile Touch D-Pad -->
+              <div class="mobile-dpad" aria-label="Movement controls">
+                <div></div>
+                <button class="dpad-btn" data-key="w">▲</button>
+                <div></div>
+                <button class="dpad-btn" data-key="a">◀</button>
+                <button class="dpad-btn" data-key="s">▼</button>
+                <button class="dpad-btn" data-key="d">▶</button>
+              </div>
+
+              <div class="world-hud-bottom">
+                <div class="world-controls-hint">
+                  Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · Look: Drag Mouse · Sit/Stand: <kbd>E</kbd>
+                </div>
+                <div class="world-actions">
+                  <button class="btn btn-primary btn-sm" id="sit-stand-btn" onclick="toggleSitAtNearestDesk()">Sit at Desk (E)</button>
+                  <button class="btn btn-secondary btn-sm" onclick="triggerEmote()">Wave 👋</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="world-side">
+              <div class="card" style="padding: 16px;">
+                <div class="card-header" style="margin-bottom: 10px;">
+                  <div class="card-title" style="font-size: 14px;">Present in Room</div>
+                  <span class="tag green" id="world-present-count">5 online</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;" id="world-participants-list"></div>
+              </div>
+
+              <div class="card chat-panel" style="padding: 16px;">
+                <div class="card-header" style="margin-bottom: 10px;">
+                  <div class="card-title" style="font-size: 14px;">Room Chat</div>
+                  <span class="tag">Quiet Mode</span>
+                </div>
+                <div class="chat-messages" id="world-chat-messages"></div>
+                <form class="chat-form" onsubmit="sendRoomChat(event)">
+                  <input class="input" id="world-chat-input" placeholder="Send a quiet message..." maxlength="160" autocomplete="off" />
+                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. STUDY ROOMS VIEW -->
+        <section class="view-section" id="view-rooms">
+          <div class="card" style="margin-bottom: 18px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+              <div style="display: flex; gap: 10px; flex: 1; min-width: 240px;">
+                <input class="input" id="room-search-input" placeholder="Search study rooms..." oninput="renderRoomsView()" style="max-width: 300px;" />
+                <select class="select" id="room-filter-select" onchange="renderRoomsView()" style="max-width: 170px;">
+                  <option value="all">All Categories</option>
+                  <option value="public">Public Rooms</option>
+                  <option value="private">Private Rooms</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" onclick="openCreateRoomModal()">+ Create Room</button>
+            </div>
+          </div>
+          <div class="grid-2" id="rooms-grid"></div>
+        </section>
+
+        <!-- 4. PARTIES VIEW -->
+        <section class="view-section" id="view-parties">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title" id="party-name-display">Night Owls Study Squad</div>
+                  <div class="card-sub">Synchronized Group Timer · Invite-Only Party</div>
+                </div>
+                <span class="tag purple">Leader: You</span>
+              </div>
+
+              <div class="card-2" style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <div>
+                  <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-display);">SHARED PARTY TIMER</div>
+                  <div style="font-family: var(--font-display); font-size: 28px; font-weight: 600;" id="party-timer-display">25:00</div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button class="btn btn-primary btn-sm" onclick="toggleTimer()" id="party-timer-btn">Sync Start</button>
+                  <button class="btn btn-secondary btn-sm" onclick="resetTimer()">Reset</button>
+                </div>
+              </div>
+
+              <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600;">Party Members (3 / 6)</div>
+              <div id="party-members-list"></div>
+
+              <div style="margin-top: 16px; display: flex; gap: 10px;">
+                <button class="btn btn-primary btn-sm" onclick="inviteFriendToParty()">+ Invite Friend</button>
+                <button class="btn btn-secondary btn-sm" onclick="switchView('world')">Enter World Together</button>
+              </div>
+            </div>
+
+            <div class="card" style="display: flex; flex-direction: column;">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Party Chat & Shared Goals</div>
+                  <div class="card-sub">Keep each other accountable</div>
+                </div>
+              </div>
+              <div class="card-2" style="margin-bottom: 14px;">
+                <div style="font-size: 12px; color: var(--accent-rewards); font-family: var(--font-display); margin-bottom: 4px;">SHARED SESSION GOAL</div>
+                <div style="font-size: 13px;">Complete 2 Pomodoro cycles of Algorithms & Thesis Writing</div>
+              </div>
+              <div class="chat-messages" id="party-chat-messages" style="flex: 1; max-height: 260px;"></div>
+              <form class="chat-form" onsubmit="sendPartyChat(event)">
+                <input class="input" id="party-chat-input" placeholder="Message your party..." maxlength="160" autocomplete="off" />
+                <button class="btn btn-primary btn-sm" type="submit">Send</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. FRIENDS VIEW -->
+        <section class="view-section" id="view-friends">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Friends</div>
+                  <div class="card-sub">Online presence & current study rooms</div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="addDemoFriendRequest()">+ Add Friend</button>
+              </div>
+              <div id="friends-list-container"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Pending Requests</div>
+                  <div class="card-sub">Accept or decline incoming invitations</div>
+                </div>
+              </div>
+              <div id="friend-requests-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. FOCUS CENTER VIEW -->
+        <section class="view-section" id="view-focus">
+          <div class="focus-layout">
+            <div class="card dial-wrapper">
+              <div class="mode-tabs" role="tablist">
+                <button class="mode-tab active" data-mode="pomodoro" onclick="setTimerMode('pomodoro')">Pomodoro</button>
+                <button class="mode-tab" data-mode="stopwatch" onclick="setTimerMode('stopwatch')">Stopwatch</button>
+                <button class="mode-tab" data-mode="countdown" onclick="setTimerMode('countdown')">Countdown</button>
+                <button class="mode-tab" data-mode="custom" onclick="setTimerMode('custom')">Custom (45m)</button>
+              </div>
+
+              <div style="position: relative; width: 280px; height: 280px;">
+                <svg class="dial-svg" viewBox="0 0 280 280">
+                  <!-- Outer subtle ticks -->
+                  <g stroke="rgba(230,237,247,0.28)" stroke-width="2" stroke-linecap="round">
+                    <line x1="140" y1="14" x2="140" y2="24"/><line x1="140" y1="256" x2="140" y2="266"/>
+                    <line x1="14" y1="140" x2="24" y2="140"/><line x1="256" y1="140" x2="266" y2="140"/>
+                    <line x1="51" y1="51" x2="58" y2="58"/><line x1="222" y1="222" x2="229" y2="229"/>
+                    <line x1="229" y1="51" x2="222" y2="58"/><line x1="58" y1="222" x2="51" y2="229"/>
+                  </g>
+                  <!-- Track -->
+                  <circle cx="140" cy="140" r="108" fill="none" stroke="rgba(168,182,202,0.16)" stroke-width="10" />
+                  <!-- Progress Arc -->
+                  <circle id="dial-arc" cx="140" cy="140" r="108" fill="none" stroke="#7CC7EE" stroke-width="10"
+                    stroke-linecap="round" stroke-dasharray="678.58" stroke-dashoffset="0"
+                    transform="rotate(-90 140 140)" style="transition: stroke-dashoffset 0.35s linear;" />
+                </svg>
+                <div class="dial-center">
+                  <div class="dial-time" id="focus-dial-time">25:00</div>
+                  <div class="dial-phase" id="focus-dial-phase">Focus Session</div>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; justify-content: center;">
+                <button class="btn btn-primary" id="focus-start-btn" onclick="toggleTimer()" style="min-width: 120px;">Start</button>
+                <button class="btn btn-secondary" onclick="resetTimer()">Reset</button>
+                <button class="btn btn-secondary" onclick="completeSessionEarly()" title="Log & complete current session">Log Session</button>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 18px;">
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Session Tag & Notes</div>
+                  <span class="tag green">Authoritative Sync</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                  <div>
+                    <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 5px;">Subject / Project</label>
+                    <select class="select" id="session-subject">
+                      <option value="Computer Science">Computer Science</option>
+                      <option value="Mathematics">Mathematics</option>
+                      <option value="Design & Architecture">Design & Architecture</option>
+                      <option value="Language Learning">Language Learning</option>
+                      <option value="Deep Work">Deep Work</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 5px;">Session Goal Note</label>
+                    <input class="input" id="session-note" placeholder="e.g., Finish chapter 4 exercises..." />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Recent Session History</div>
+                  <span class="card-sub" id="history-count-label">Recorded</span>
+                </div>
+                <div id="session-history-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. AVATAR VIEW -->
+        <section class="view-section" id="view-avatar">
+          <div class="avatar-layout">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">3D Avatar Preview</div>
+                  <div class="card-sub">Synced live to the Virtual World</div>
+                </div>
+              </div>
+              <div class="avatar-stage" id="avatar-preview-stage">
+                <!-- Stylized live SVG preview synced to 3D avatar colors -->
+                <svg id="avatar-preview-svg" width="180" height="240" viewBox="0 0 180 240">
+                  <ellipse cx="90" cy="218" rx="46" ry="10" fill="rgba(124,199,238,0.18)" />
+                  <!-- Legs -->
+                  <rect id="av-leg-l" x="66" y="150" width="20" height="60" rx="8" fill="#1E293B" />
+                  <rect id="av-leg-r" x="94" y="150" width="20" height="60" rx="8" fill="#1E293B" />
+                  <!-- Torso / Shirt -->
+                  <rect id="av-shirt" x="54" y="88" width="72" height="70" rx="16" fill="#7CC7EE" />
+                  <!-- Arms -->
+                  <rect id="av-arm-l" x="34" y="92" width="16" height="54" rx="8" fill="#7CC7EE" />
+                  <rect id="av-arm-r" x="130" y="92" width="16" height="54" rx="8" fill="#7CC7EE" />
+                  <!-- Head -->
+                  <circle id="av-head" cx="90" cy="58" r="26" fill="#E8C7B0" />
+                  <!-- Hair -->
+                  <path id="av-hair" d="M64 56 C64 30, 116 30, 116 56 C110 44, 70 44, 64 56 Z" fill="#1A1E2B" />
+                  <!-- Eyes -->
+                  <circle cx="81" cy="60" r="2.5" fill="#090F1A" />
+                  <circle cx="99" cy="60" r="2.5" fill="#090F1A" />
+                  <!-- Glasses accessory -->
+                  <g id="av-glasses" stroke="#E6EDF7" stroke-width="2" fill="rgba(124,199,238,0.15)">
+                    <rect x="72" y="54" width="16" height="11" rx="3" />
+                    <rect x="92" y="54" width="16" height="11" rx="3" />
+                    <line x1="88" y1="59" x2="92" y2="59" />
+                  </g>
+                </svg>
+              </div>
+              <div style="margin-top: 14px; display: flex; justify-content: center; gap: 10px;">
+                <button class="btn btn-primary btn-sm" onclick="saveAvatarConfig()">Apply to 3D World</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Customize Appearance</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 18px;">
+                <div>
+                  <label style="font-size: 12px; color: var(--text-secondary);">Display Name</label>
+                  <input class="input" id="avatar-name-input" value="You" style="margin-top: 6px; max-width: 300px;" />
+                </div>
+                <div>
+                  <label style="font-size: 12px; color: var(--text-secondary);">Jacket / Shirt Color</label>
+                  <div class="swatch-row" id="shirt-swatches"></div>
+                </div>
+                <div>
+                  <label style="font-size: 12px; color: var(--text-secondary);">Hair Color</label>
+                  <div class="swatch-row" id="hair-swatches"></div>
+                </div>
+                <div>
+                  <label style="font-size: 12px; color: var(--text-secondary);">Accessory</label>
+                  <div style="display: flex; gap: 10px; margin-top: 8px;">
+                    <button class="btn btn-secondary btn-sm" onclick="setAvatarAccessory(true)">Glasses On</button>
+                    <button class="btn btn-secondary btn-sm" onclick="setAvatarAccessory(false)">None</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. MISSIONS VIEW -->
+        <section class="view-section" id="view-missions">
+          <div class="grid-3" style="margin-bottom: 20px;">
+            <div class="card">
+              <div class="kpi-label"><span>Current Level</span><span class="tag gold" id="missions-xp-tag">1,280 XP</span></div>
+              <div class="kpi-value" id="missions-level-val">Level 3</div>
+              <div class="progress-bar"><div class="progress-fill" id="missions-xp-bar" style="width: 64%"></div></div>
+              <div class="card-sub" style="margin-top: 6px;" id="missions-xp-next">720 XP to Level 4</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Daily Challenge</span><span class="tag green">+150 XP</span></div>
+              <div class="kpi-value" style="font-size: 20px; margin-top: 12px;">Complete 2 Focus Blocks</div>
+              <div class="card-sub">Validated via authoritative timer</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Achievements</span><span class="tag purple">Unlocked</span></div>
+              <div class="kpi-value">4 / 12</div>
+              <div class="card-sub">Next: "Night Scholar" (10h total)</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Active Missions & Milestones</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="list-row">
+                <div>
+                  <div style="font-weight: 600;">Deep Focus Initiate</div>
+                  <div class="card-sub">Complete a 25-minute Pomodoro session without abandoning</div>
+                </div>
+                <span class="tag green">Completed · +100 XP</span>
+              </div>
+              <div class="list-row">
+                <div>
+                  <div style="font-weight: 600;">Social Scholar</div>
+                  <div class="card-sub">Sit at a desk inside the 3D Virtual Study Library</div>
+                </div>
+                <span class="tag gold" id="mission-sit-badge">In Progress · +75 XP</span>
+              </div>
+              <div class="list-row">
+                <div>
+                  <div style="font-weight: 600;">7-Day Consistency</div>
+                  <div class="card-sub">Maintain a daily study streak for 7 consecutive days</div>
+                </div>
+                <span class="tag green">Completed · +250 XP</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. STATISTICS VIEW -->
+        <section class="view-section" id="view-stats">
+          <div class="grid-4" style="margin-bottom: 18px;">
+            <div class="card">
+              <div class="kpi-label"><span>Total Focus</span></div>
+              <div class="kpi-value" id="stat-total-time">8h 24m</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Completed Sessions</span></div>
+              <div class="kpi-value" id="stat-total-sessions">19</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Average Session</span></div>
+              <div class="kpi-value" id="stat-avg-session">26m</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label"><span>Current Streak</span></div>
+              <div class="kpi-value" id="stat-streak">12d</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Focus Time by Day</div>
+                  <div class="card-sub">Last 7 days (minutes)</div>
+                </div>
+                <span class="tag">Live Data</span>
+              </div>
+              <div class="bar-chart" id="stats-bar-chart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Activity Calendar</div>
+                  <div class="card-sub">Last 30 days consistency</div>
+                </div>
+                <span class="tag purple">75% Active</span>
+              </div>
+              <div class="calendar-grid" id="stats-calendar-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. SETTINGS VIEW -->
+        <section class="view-section" id="view-settings">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Preferences & Localization</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 14px;">
+                <div class="list-row">
+                  <div>
+                    <div style="font-weight: 500;">Language & Direction</div>
+                    <div class="card-sub">Switch between English (LTR) and Persian (RTL)</div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" onclick="toggleLanguage()">Toggle EN / FA</button>
+                </div>
+                <div class="list-row">
+                  <div>
+                    <div style="font-weight: 500;">2D Lightweight Fallback</div>
+                    <div class="card-sub">Use 2D floorplan instead of WebGL 3D library</div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" onclick="toggle2DFallback()">Toggle 2D</button>
+                </div>
+                <div class="list-row">
+                  <div>
+                    <div style="font-weight: 500;">Public Statistics</div>
+                    <div class="card-sub">Allow friends to view your focus streak and hours</div>
+                  </div>
+                  <span class="tag green">Enabled</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Data & Account</div>
+              </div>
+              <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+                All recorded focus sessions, XP, and avatar preferences are stored persistently in your browser session.
+              </p>
+              <button class="btn btn-danger btn-sm" onclick="resetDemoData()">Reset Local Progress</button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Notifications Drawer -->
+  <div class="drawer" id="notif-drawer" aria-label="Notifications">
+    <div class="card-header" style="margin-bottom: 12px;">
+      <div class="card-title" style="font-size: 14px;">Notifications</div>
+      <button class="btn btn-secondary btn-sm" onclick="clearNotifications()">Mark Read</button>
+    </div>
+    <div id="notif-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+  </div>
+
+  <!-- Create Room Modal -->
+  <div class="modal-backdrop" id="create-room-modal">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">Create Study Room</div>
+        <button class="icon-btn" onclick="closeCreateRoomModal()" aria-label="Close">✕</button>
+      </div>
+      <form onsubmit="createRoom(event)" style="display: flex; flex-direction: column; gap: 12px;">
+        <div>
+          <label style="font-size: 12px; color: var(--text-secondary);">Room Name</label>
+          <input class="input" id="new-room-name" required placeholder="e.g., Late Night Thesis Lab" style="margin-top: 4px;" />
+        </div>
+        <div>
+          <label style="font-size: 12px; color: var(--text-secondary);">Description</label>
+          <input class="input" id="new-room-desc" required placeholder="Focused 50/10 sessions..." style="margin-top: 4px;" />
+        </div>
+        <div>
+          <label style="font-size: 12px; color: var(--text-secondary);">Privacy</label>
+          <select class="select" id="new-room-privacy" style="margin-top: 4px;">
+            <option value="public">Public Room</option>
+            <option value="private">Private / Invite-Only</option>
+          </select>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
+          <button type="button" class="btn btn-secondary" onclick="closeCreateRoomModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create & Join</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ============================================================
+       1. APPLICATION STATE & PERSISTENCE
+       ============================================================ */
+    const STORAGE_KEY = 'aetherstudy_state_v1';
+
+    const DEFAULT_STATE = {
+      lang: 'en',
+      user: {
+        name: 'You',
+        xp: 1280,
+        level: 3,
+        streak: 12,
+        avatar: { shirt: '#7CC7EE', hair: '#1A1E2B', glasses: true }
+      },
+      currentRoomId: 'silent-library',
+      rooms: [
+        { id: 'general-study', name: 'General Study', desc: 'Open room for everyone. Study together in a relaxed, low-pressure environment.', category: 'public', count: 24, img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/0.jpg', dataImg: '2' },
+        { id: 'silent-library', name: 'Silent Library', desc: 'No talking, just focus. A quiet space for deep concentration and reading.', category: 'public', count: 18, img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/1.jpg', dataImg: '3' },
+        { id: 'deep-focus', name: 'Deep Focus', desc: 'Structured Pomodoro sessions. Stay accountable with synchronized timers and group goals.', category: 'public', count: 31, img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/2.jpg', dataImg: '4' },
+        { id: 'night-study', name: 'Night Study', desc: 'Calm midnight ambiance for late-night researchers and exam prep.', category: 'public', count: 14, img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/3.jpg', dataImg: '3' },
+        { id: 'personal-sanctuary', name: 'Personal Study Room', desc: 'Private invite-only space for your closest accountability partners.', category: 'private', count: 3, img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/4.jpg', dataImg: '4' }
+      ],
+      friends: [
+        { id: 'f1', name: 'Alex', status: 'studying', room: 'General Study', img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/6.jpg', dataImg: '5' },
+        { id: 'f2', name: 'Sarah', status: 'studying', room: 'Silent Library', img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/7.jpg', dataImg: '6' },
+        { id: 'f3', name: 'Mina', status: 'online', room: 'Deep Focus', img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/8.jpg', dataImg: '6' },
+        { id: 'f4', name: 'Kian', status: 'away', room: 'Offline', img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/9.jpg', dataImg: '5' }
+      ],
+      friendRequests: [
+        { id: 'req1', name: 'Nadia', note: 'Met in Silent Library' }
+      ],
+      sessions: [
+        { id: 1, subject: 'Computer Science', minutes: 25, mode: 'Pomodoro', date: 'Today, 09:30', note: 'Graph algorithms' },
+        { id: 2, subject: 'Design & Architecture', minutes: 25, mode: 'Pomodoro', date: 'Today, 10:15', note: 'System diagrams' },
+        { id: 3, subject: 'Mathematics', minutes: 45, mode: 'Custom', date: 'Yesterday', note: 'Linear algebra proofs' }
+      ],
+      weeklyMinutes: [65, 95, 78, 115, 88, 130, 50],
+      notifications: [
+        { id: 1, text: 'Sarah started a 25m focus session in Silent Library.', time: '2m ago', unread: true },
+        { id: 2, text: 'Nadia sent you a friend request.', time: '14m ago', unread: true },
+        { id: 3, text: 'You reached a 12-day study streak!', time: '1h ago', unread: false }
+      ],
+      roomChat: [
+        { author: 'Sarah', text: 'Starting a 25 min Pomodoro block. Good luck everyone!', time: '10:02' },
+        { author: 'Alex', text: 'Right behind you — finishing my thesis draft.', time: '10:03' }
+      ],
+      partyChat: [
+        { author: 'Sarah', text: 'Ready to sync our next 25m session?', time: '10:10' }
+      ],
+      satAtDeskMissionDone: false
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      renderAll();
+      showToast('Progress reset to initial state.');
+    }
+
+    /* ============================================================
+       2. LOCALIZATION (EN / FA + RTL)
+       ============================================================ */
+    const I18N = {
+      en: {
+        nav_workspace: 'Workspace', nav_home: 'Home', nav_world: 'Virtual World', nav_rooms: 'Study Rooms',
+        nav_focus: 'Focus Center', nav_social: 'Social', nav_parties: 'Parties', nav_friends: 'Friends',
+        nav_identity: 'Identity & Growth', nav_avatar: 'Avatar', nav_missions: 'Missions',
+        nav_stats: 'Statistics', nav_settings: 'Settings'
+      },
+      fa: {
+        nav_workspace: 'فضای کار', nav_home: 'خانه', nav_world: 'دنیای سه‌بعدی', nav_rooms: 'اتاق‌های مطالعه',
+        nav_focus: 'مرکز تمرکز', nav_social: 'اجتماعی', nav_parties: 'گروه‌ها', nav_friends: 'دوستان',
+        nav_identity: 'هویت و رشد', nav_avatar: 'آواتار', nav_missions: 'ماموریت‌ها',
+        nav_stats: 'آمار و تحلیل', nav_settings: 'تنظیمات'
+      }
+    };
+
+    function applyLanguage() {
+      const lang = state.lang || 'en';
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'en' ? 'fa' : 'en';
+      saveState();
+      applyLanguage();
+      showToast(state.lang === 'fa' ? 'زبان به فارسی تغییر یافت' : 'Language switched to English');
+    }
+
+    document.getElementById('lang-toggle-btn').addEventListener('click', toggleLanguage);
+
+    /* ============================================================
+       3. NAVIGATION & UI SHELL
+       ============================================================ */
+    let currentView = 'home';
+
+    function switchView(viewName) {
+      currentView = viewName;
+      document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === viewName);
+      });
+
+      const activeBtn = document.querySelector(`.nav-item[data-view="${viewName}"] span`);
+      if (activeBtn) document.getElementById('topbar-title').textContent = activeBtn.textContent;
+
+      // Close mobile sidebar
+      document.getElementById('sidebar').classList.remove('open');
+
+      if (viewName === 'world') {
+        init3DWorldIfNeeded();
+        resizeWorld();
+      }
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('open');
+    });
+
+    document.getElementById('notif-btn').addEventListener('click', () => {
+      document.getElementById('notif-drawer').classList.toggle('open');
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    /* ============================================================
+       4. AUTHORITATIVE FOCUS TIMER ENGINE
+       ============================================================ */
+    const timer = {
+      mode: 'pomodoro', // pomodoro | stopwatch | countdown | custom
+      durationSec: 25 * 60,
+      remainingSec: 25 * 60,
+      elapsedSec: 0,
+      running: false,
+      startTimestamp: null,
+      intervalId: null
+    };
+
+    const DIAL_CIRCUMFERENCE = 2 * Math.PI * 108;
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    function setTimerMode(mode) {
+      pauseTimer();
+      timer.mode = mode;
+      timer.elapsedSec = 0;
+      if (mode === 'pomodoro') timer.durationSec = 25 * 60;
+      else if (mode === 'countdown') timer.durationSec = 15 * 60;
+      else if (mode === 'custom') timer.durationSec = 45 * 60;
+      else timer.durationSec = 0;
+      timer.remainingSec = timer.durationSec;
+
+      document.querySelectorAll('.mode-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.mode === mode);
+      });
+      updateTimerDisplays();
+    }
+
+    function toggleTimer() {
+      if (timer.running) pauseTimer();
+      else startTimer();
+    }
+
+    function startTimer() {
+      if (timer.running) return;
+      timer.running = true;
+      timer.startTimestamp = Date.now();
+      timer._baseRemaining = timer.remainingSec;
+      timer._baseElapsed = timer.elapsedSec;
+
+      timer.intervalId = setInterval(() => {
+        const deltaSec = Math.floor((Date.now() - timer.startTimestamp) / 1000);
+        if (timer.mode === 'stopwatch') {
+          timer.elapsedSec = timer._baseElapsed + deltaSec;
+        } else {
+          timer.remainingSec = Math.max(0, timer._baseRemaining - deltaSec);
+          timer.elapsedSec = timer.durationSec - timer.remainingSec;
+          if (timer.remainingSec <= 0) {
+            completeSession(Math.round(timer.durationSec / 60));
+          }
+        }
+        updateTimerDisplays();
+      }, 250);
+      updateTimerDisplays();
+    }
+
+    function pauseTimer() {
+      if (!timer.running) return;
+      timer.running = false;
+      clearInterval(timer.intervalId);
+      updateTimerDisplays();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      timer.elapsedSec = 0;
+      timer.remainingSec = timer.durationSec;
+      updateTimerDisplays();
+    }
+
+    function completeSessionEarly() {
+      const mins = Math.max(1, Math.round(timer.elapsedSec / 60));
+      completeSession(mins);
+    }
+
+    function completeSession(minutes) {
+      pauseTimer();
+      const subject = document.getElementById('session-subject').value;
+      const note = document.getElementById('session-note').value.trim() || 'Focused session';
+      const xpEarned = Math.min(250, minutes * 4);
+
+      state.sessions.unshift({
+        id: Date.now(),
+        subject,
+        minutes,
+        mode: timer.mode.charAt(0).toUpperCase() + timer.mode.slice(1),
+        date: 'Just now',
+        note
+      });
+      state.weeklyMinutes[6] += minutes;
+      state.user.xp += xpEarned;
+      state.user.level = Math.floor(state.user.xp / 500) + 1;
+      saveState();
+
+      timer.elapsedSec = 0;
+      timer.remainingSec = timer.durationSec;
+      updateTimerDisplays();
+      renderAll();
+      showToast(`Session logged: ${minutes}m (${subject}) · +${xpEarned} XP`);
+    }
+
+    function updateTimerDisplays() {
+      const displayStr = timer.mode === 'stopwatch' ? formatTime(timer.elapsedSec) : formatTime(timer.remainingSec);
+      document.getElementById('focus-dial-time').textContent = displayStr;
+      document.getElementById('sidebar-timer').textContent = displayStr;
+      document.getElementById('world-timer-hud').textContent = displayStr;
+      document.getElementById('party-timer-display').textContent = displayStr;
+
+      const statusText = timer.running ? 'Focusing...' : 'Paused / Ready';
+      document.getElementById('focus-dial-phase').textContent = `${timer.mode.toUpperCase()} · ${statusText}`;
+      document.getElementById('sidebar-timer-status').textContent = `${timer.mode} · ${timer.running ? 'Live' : 'Ready'}`;
+
+      const btnLabel = timer.running ? 'Pause' : 'Start';
+      document.getElementById('focus-start-btn').textContent = btnLabel;
+      document.getElementById('world-timer-btn').textContent = btnLabel;
+      document.getElementById('party-timer-btn').textContent = timer.running ? 'Pause Sync' : 'Sync Start';
+
+      // Dial Arc
+      const arc = document.getElementById('dial-arc');
+      let progress = 1;
+      if (timer.mode === 'stopwatch') {
+        progress = (timer.elapsedSec % 60) / 60;
+      } else if (timer.durationSec > 0) {
+        progress = timer.remainingSec / timer.durationSec;
+      }
+      arc.style.strokeDashoffset = DIAL_CIRCUMFERENCE * (1 - progress);
+    }
+
+    /* ============================================================
+       5. RENDERING ALL VIEWS
+       ============================================================ */
+    function renderAll() {
+      // User Header & XP
+      document.getElementById('user-display-name').textContent = state.user.name;
+      document.getElementById('user-initial').textContent = state.user.name.charAt(0).toUpperCase();
+      document.getElementById('user-lvl-label').textContent = `Lvl ${state.user.level} · ${state.user.xp.toLocaleString()} XP`;
+      document.getElementById('avatar-name-input').value = state.user.name;
+
+      // Current Room
+      const activeRoom = state.rooms.find(r => r.id === state.currentRoomId) || state.rooms[0];
+      document.getElementById('topbar-room-name').textContent = `${activeRoom.name} · ${activeRoom.count} online`;
+      document.getElementById('home-current-room').textContent = activeRoom.name;
+      document.getElementById('world-room-label').textContent = activeRoom.name;
+
+      // Stats calculations from real session state
+      const totalMins = state.weeklyMinutes.reduce((a, b) => a + b, 0);
+      const todayMins = state.weeklyMinutes[6];
+      const totalSessions = 16 + state.sessions.length;
+      const avgMins = Math.round(totalMins / Math.max(1, totalSessions));
+      const fmtHours = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+
+      document.getElementById('home-today-focus').textContent = `${todayMins}m`;
+      document.getElementById('home-goal-bar').style.width = Math.min(100, Math.round((todayMins / 120) * 100)) + '%';
+      document.getElementById('home-streak').textContent = `${state.user.streak} Days`;
+      document.getElementById('home-total-focus').textContent = fmtHours;
+      document.getElementById('home-sessions-count').textContent = `${totalSessions} completed sessions`;
+
+      document.getElementById('stat-total-time').textContent = fmtHours;
+      document.getElementById('stat-total-sessions').textContent = totalSessions;
+      document.getElementById('stat-avg-session').textContent = `${avgMins}m`;
+      document.getElementById('stat-streak').textContent = `${state.user.streak}d`;
+
+      // Missions XP
+      document.getElementById('missions-level-val').textContent = `Level ${state.user.level}`;
+      document.getElementById('missions-xp-tag').textContent = `${state.user.xp.toLocaleString()} XP`;
+      const xpInLevel = state.user.xp % 500;
+      document.getElementById('missions-xp-bar').style.width = `${(xpInLevel / 500) * 100}%`;
+      document.getElementById('missions-xp-next').textContent = `${500 - xpInLevel} XP to Level ${state.user.level + 1}`;
+      if (state.satAtDeskMissionDone) {
+        const b = document.getElementById('mission-sit-badge');
+        b.className = 'tag green';
+        b.textContent = 'Completed · +75 XP';
+      }
+
+      renderHomeRooms();
+      renderRoomsView();
+      renderFriendsView();
+      renderPartyView();
+      renderChats();
+      renderSessionHistory();
+      renderStatisticsCharts();
+      renderNotifications();
+      renderAvatarSwatches();
+      updateAvatarPreviewSVG();
+    }
+
+    function renderHomeRooms() {
+      const container = document.getElementById('home-rooms-list');
+      container.innerHTML = state.rooms.slice(0, 3).map(r => `
+        <div class="room-card">
+          <img class="room-thumb" src="${r.img}" data-img="${r.dataImg}" alt="${r.name} virtual study room" />
+          <div class="room-body">
+            <div class="room-title">${r.name}</div>
+            <div class="room-desc">${r.desc}</div>
+            <div class="room-meta">
+              <span><span class="status-dot"></span> ${r.count} studying</span>
+              <button class="btn btn-primary btn-sm" onclick="joinRoom('${r.id}')">Enter</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderRoomsView() {
+      const q = (document.getElementById('room-search-input')?.value || '').toLowerCase();
+      const filter = document.getElementById('room-filter-select')?.value || 'all';
+      const filtered = state.rooms.filter(r => {
+        const matchText = r.name.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q);
+        const matchCat = filter === 'all' || r.category === filter;
+        return matchText && matchCat;
+      });
+      document.getElementById('rooms-grid').innerHTML = filtered.map(r => `
+        <div class="room-card">
+          <img class="room-thumb" src="${r.img}" data-img="${r.dataImg}" alt="${r.name}" />
+          <div class="room-body">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <div class="room-title">${r.name}</div>
+              <span class="tag ${r.category === 'private' ? 'purple' : ''}">${r.category}</span>
+            </div>
+            <div class="room-desc">${r.desc}</div>
+            <div class="room-meta">
+              <span><span class="status-dot"></span> ${r.count} online</span>
+              <button class="btn btn-primary btn-sm" onclick="joinRoom('${r.id}')">${r.id === state.currentRoomId ? 'Open 3D' : 'Join Room'}</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function joinRoom(roomId) {
+      state.currentRoomId = roomId;
+      saveState();
+      renderAll();
+      switchView('world');
+      const r = state.rooms.find(x => x.id === roomId);
+      showToast(`Entered ${r.name}`);
+    }
+
+    function openCreateRoomModal() { document.getElementById('create-room-modal').classList.add('open'); }
+    function closeCreateRoomModal() { document.getElementById('create-room-modal').classList.remove('open'); }
+
+    function createRoom(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-room-name').value.trim();
+      const desc = document.getElementById('new-room-desc').value.trim();
+      const category = document.getElementById('new-room-privacy').value;
+      const id = 'room-' + Date.now();
+      state.rooms.unshift({
+        id, name, desc, category, count: 1,
+        img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/5.jpg', dataImg: '2'
+      });
+      closeCreateRoomModal();
+      e.target.reset();
+      joinRoom(id);
+    }
+
+    function renderFriendsView() {
+      const onlineCount = state.friends.filter(f => f.status !== 'away').length;
+      document.getElementById('friends-online-badge').textContent = onlineCount;
+
+      const homeHtml = state.friends.slice(0, 3).map(f => `
+        <div class="list-row">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img class="friend-img" src="${f.img}" data-img="${f.dataImg}" alt="${f.name}" />
+            <div>
+              <div style="font-weight:600; font-size:13px;">${f.name}</div>
+              <div style="font-size:11px; color:var(--text-secondary);"><span class="status-dot ${f.status}"></span> ${f.room}</div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="switchView('world')">Join</button>
+        </div>
+      `).join('');
+      document.getElementById('home-friends-list').innerHTML = homeHtml;
+
+      document.getElementById('friends-list-container').innerHTML = state.friends.map(f => `
+        <div class="list-row">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <img class="friend-img" src="${f.img}" data-img="${f.dataImg}" alt="${f.name}" />
+            <div>
+              <div style="font-weight:600;">${f.name}</div>
+              <div style="font-size:12px; color:var(--text-secondary);"><span class="status-dot ${f.status}"></span> ${f.status} · ${f.room}</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary btn-sm" onclick="showToast('Invited ${f.name} to your party')">Invite</button>
+            <button class="btn btn-secondary btn-sm" onclick="removeFriend('${f.id}')">Remove</button>
+          </div>
+        </div>
+      `).join('');
+
+      const reqContainer = document.getElementById('friend-requests-container');
+      if (state.friendRequests.length === 0) {
+        reqContainer.innerHTML = `<div class="card-sub">No pending friend requests.</div>`;
+      } else {
+        reqContainer.innerHTML = state.friendRequests.map(r => `
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600;">${r.name}</div>
+              <div class="card-sub">${r.note}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-primary btn-sm" onclick="acceptFriend('${r.id}')">Accept</button>
+              <button class="btn btn-secondary btn-sm" onclick="declineFriend('${r.id}')">Decline</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // World participants list
+      document.getElementById('world-participants-list').innerHTML = [
+        { name: `${state.user.name} (You)`, status: 'studying' },
+        ...state.friends.slice(0, 3)
+      ].map(p => `
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <span><span class="status-dot ${p.status}"></span> ${p.name}</span>
+          <span style="color:var(--text-muted); font-size:11px;">${p.status}</span>
+        </div>
+      `).join('');
+    }
+
+    function acceptFriend(id) {
+      const req = state.friendRequests.find(r => r.id === id);
+      if (!req) return;
+      state.friends.push({ id: 'f-' + Date.now(), name: req.name, status: 'online', room: 'Silent Library', img: 'https://tryjuice.ai/api/photos/c44a69eb-9fb8-456d-85ea-ef385f656de9/10.jpg', dataImg: '6' });
+      state.friendRequests = state.friendRequests.filter(r => r.id !== id);
+      saveState();
+      renderAll();
+      showToast(`${req.name} added to your friends!`);
+    }
+
+    function declineFriend(id) {
+      state.friendRequests = state.friendRequests.filter(r => r.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function removeFriend(id) {
+      state.friends = state.friends.filter(f => f.id !== id);
+      saveState();
+      renderAll();
+      showToast('Friend removed.');
+    }
+
+    function addDemoFriendRequest() {
+      state.friendRequests.push({ id: 'req-' + Date.now(), name: 'Sina', note: 'Studying in Deep Focus' });
+      saveState();
+      renderAll();
+      showToast('New friend request received.');
+    }
+
+    function renderPartyView() {
+      const members = [
+        { name: `${state.user.name} (Leader)`, status: 'studying' },
+        { name: 'Sarah', status: 'studying' },
+        { name: 'Alex', status: 'online' }
+      ];
+      document.getElementById('party-members-list').innerHTML = members.map(m => `
+        <div class="list-row">
+          <span><span class="status-dot ${m.status}"></span> ${m.name}</span>
+          <span class="tag ${m.status === 'studying' ? 'green' : ''}">${m.status}</span>
+        </div>
+      `).join('');
+    }
+
+    function inviteFriendToParty() {
+      showToast('Party invitation link copied & sent to online friends.');
+    }
+
+    let lastChatTs = 0;
+    function sendRoomChat(e) {
+      e.preventDefault();
+      if (Date.now() - lastChatTs < 800) { showToast('Please wait a moment before sending again.'); return; }
+      const input = document.getElementById('world-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      lastChatTs = Date.now();
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      state.roomChat.push({ author: state.user.name, text, time });
+      input.value = '';
+      saveState();
+      renderChats();
+    }
+
+    function sendPartyChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('party-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      state.partyChat.push({ author: state.user.name, text, time });
+      input.value = '';
+      saveState();
+      renderChats();
+    }
+
+    function renderChats() {
+      const fmt = list => list.map(m => `
+        <div class="chat-msg">
+          <div class="chat-msg-head">
+            <span class="chat-msg-author">${m.author}</span>
+            <span class="chat-msg-time">${m.time}</span>
+          </div>
+          <div>${m.text}</div>
+        </div>
+      `).join('');
+      const wBox = document.getElementById('world-chat-messages');
+      wBox.innerHTML = fmt(state.roomChat);
+      wBox.scrollTop = wBox.scrollHeight;
+
+      const pBox = document.getElementById('party-chat-messages');
+      pBox.innerHTML = fmt(state.partyChat);
+      pBox.scrollTop = pBox.scrollHeight;
+    }
+
+    function renderSessionHistory() {
+      document.getElementById('history-count-label').textContent = `${state.sessions.length} recent`;
+      document.getElementById('session-history-list').innerHTML = state.sessions.slice(0, 8).map(s => `
+        <div class="list-row" style="padding: 10px 12px;">
+          <div>
+            <div style="font-weight: 600; font-size: 13px;">${s.subject} · <span style="color: var(--accent-primary);">${s.minutes}m</span></div>
+            <div class="card-sub">${s.note}</div>
+          </div>
+          <div style="text-align: end;">
+            <span class="tag">${s.mode}</span>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${s.date}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderStatisticsCharts() {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
+      const maxVal = Math.max(60, ...state.weeklyMinutes);
+      document.getElementById('stats-bar-chart').innerHTML = state.weeklyMinutes.map((v, i) => `
+        <div class="bar-col" title="${days[i]}: ${v} min">
+          <div style="font-size:11px; color:var(--text-secondary); font-family:var(--font-display);">${v}m</div>
+          <div class="bar-fill ${i === 6 ? 'today' : ''}" style="height: ${Math.max(8, Math.round((v / maxVal) * 130))}px;"></div>
+          <div class="bar-label">${days[i]}</div>
+        </div>
+      `).join('');
+
+      const cal = document.getElementById('stats-calendar-grid');
+      if (!cal.children.length) {
+        const pattern = [1,2,3,2,1,0,2,3,3,2,1,2,3,1,0,2,2,3,3,2,1,2,3,3,2,1,2,3,2,3];
+        cal.innerHTML = pattern.map((lvl, idx) => `<div class="cal-cell ${lvl ? 'lvl-' + lvl : ''}" title="Day ${idx + 1}"></div>`).join('');
+      }
+    }
+
+    function renderNotifications() {
+      const unread = state.notifications.some(n => n.unread);
+      document.getElementById('notif-badge').style.display = unread ? 'block' : 'none';
+      document.getElementById('notif-list').innerHTML = state.notifications.map(n => `
+        <div class="card-2" style="padding: 10px 12px; border-color: ${n.unread ? 'var(--border-strong)' : 'var(--border-subtle)'};">
+          <div style="font-size: 12.5px;">${n.text}</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${n.time}</div>
+        </div>
+      `).join('');
+    }
+
+    function clearNotifications() {
+      state.notifications.forEach(n => n.unread = false);
+      saveState();
+      renderNotifications();
+      document.getElementById('notif-drawer').classList.remove('open');
+    }
+
+    /* ============================================================
+       6. AVATAR CUSTOMIZATION (SYNCED TO 3D WORLD)
+       ============================================================ */
+    const SHIRT_COLORS = ['#7CC7EE', '#A99BE8', '#8AC8AC', '#DFC184', '#E9959E', '#334155'];
+    const HAIR_COLORS = ['#1A1E2B', '#4A3728', '#8C5A3C', '#D4A373', '#E6EDF7'];
+
+    function renderAvatarSwatches() {
+      document.getElementById('shirt-swatches').innerHTML = SHIRT_COLORS.map(c => `
+        <button class="swatch ${state.user.avatar.shirt === c ? 'active' : ''}" style="background:${c}" onclick="setAvatarShirt('${c}')" aria-label="Shirt color ${c}"></button>
+      `).join('');
+      document.getElementById('hair-swatches').innerHTML = HAIR_COLORS.map(c => `
+        <button class="swatch ${state.user.avatar.hair === c ? 'active' : ''}" style="background:${c}" onclick="setAvatarHair('${c}')" aria-label="Hair color ${c}"></button>
+      `).join('');
+    }
+
+    function setAvatarShirt(c) { state.user.avatar.shirt = c; updateAvatarPreviewSVG(); renderAvatarSwatches(); }
+    function setAvatarHair(c) { state.user.avatar.hair = c; updateAvatarPreviewSVG(); renderAvatarSwatches(); }
+    function setAvatarAccessory(on) { state.user.avatar.glasses = on; updateAvatarPreviewSVG(); }
+
+    function updateAvatarPreviewSVG() {
+      document.getElementById('av-shirt').setAttribute('fill', state.user.avatar.shirt);
+      document.getElementById('av-arm-l').setAttribute('fill', state.user.avatar.shirt);
+      document.getElementById('av-arm-r').setAttribute('fill', state.user.avatar.shirt);
+      document.getElementById('av-hair').setAttribute('fill', state.user.avatar.hair);
+      document.getElementById('av-glasses').style.display = state.user.avatar.glasses ? 'block' : 'none';
+    }
+
+    function saveAvatarConfig() {
+      const nameVal = document.getElementById('avatar-name-input').value.trim();
+      if (nameVal) state.user.name = nameVal;
+      saveState();
+      renderAll();
+      syncPlayer3DAvatarColors();
+      showToast('Avatar updated in 3D Virtual World!');
+    }
+
+    /* ============================================================
+       7. REAL 3D VIRTUAL STUDY LIBRARY (THREE.JS + 2D FALLBACK)
+       ============================================================ */
+    let worldInitialized = false;
+    let use2DMode = false;
+    let scene, camera, renderer, playerGroup, playerShirtMat, playerHairMat;
+    let isSitting = false;
+    let waveTimer = 0;
+    let camYaw = 0;
+    let isDragging = false, lastMouseX = 0;
+    const keys = { w: false, a: false, s: false, d: false };
+    const desks = [
+      { x: -3.2, z: -1.8 }, { x: 3.2, z: -1.8 },
+      { x: -3.2, z: 2.2 },  { x: 3.2, z: 2.2 }
+    ];
+    const npcAvatars = [];
+
+    function init3DWorldIfNeeded() {
+      if (worldInitialized) return;
+      worldInitialized = true;
+
+      try {
+        if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+        const container = document.getElementById('world-canvas-container');
+        const w = container.clientWidth || 800;
+        const h = container.clientHeight || 520;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090F1A);
+        scene.fog = new THREE.FogExp2(0x090F1A, 0.045);
+
+        camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 60);
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        // Lighting: Calm Sci-Fi + Warm Library Lamps
+        const hemi = new THREE.HemisphereLight(0x7CC7EE, 0x121C2B, 0.55);
+        scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xDFC184, 0.65);
+        dirLight.position.set(6, 12, 8);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Floor
+        const floorGeo = new THREE.PlaneGeometry(20, 16);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x101826, roughness: 0.85, metalness: 0.1 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Subtle floor grid
+        const grid = new THREE.GridHelper(20, 20, 0x22324A, 0x152236);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        // Back & Side Walls
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x121C2B, roughness: 0.9 });
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(20, 6, 0.4), wallMat);
+        backWall.position.set(0, 3, -7.8);
+        scene.add(backWall);
+
+        // Night Window on Back Wall
+        const winMat = new THREE.MeshBasicMaterial({ color: 0x0B192C });
+        const winMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 3.2), winMat);
+        winMesh.position.set(0, 3.2, -7.58);
+        scene.add(winMesh);
+
+        // Glowing Focus Board above window
+        const boardMat = new THREE.MeshBasicMaterial({ color: 0x7CC7EE });
+        const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.08, 0.1), boardMat);
+        boardFrame.position.set(0, 4.85, -7.55);
+        scene.add(boardFrame);
+
+        // Bookshelves along back-left and back-right
+        [-6.5, 6.5].forEach(bx => {
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x172335, roughness: 0.8 }));
+          shelf.position.set(bx, 2.1, -7.1);
+          scene.add(shelf);
+          // Colored book rows
+          const bookColors = [0x7CC7EE, 0xA99BE8, 0xDFC184, 0x8AC8AC];
+          for (let row = 0; row < 3; row++) {
+            const bookRow = new THREE.Mesh(
+              new THREE.BoxGeometry(2.6, 0.45, 0.5),
+              new THREE.MeshStandardMaterial({ color: bookColors[row % bookColors.length], roughness: 0.6 })
+            );
+            bookRow.position.set(bx, 1.0 + row * 1.1, -6.95);
+            scene.add(bookRow);
+          }
+        });
+
+        // Study Desks, Chairs & Warm Desk Lamps
+        const deskMat = new THREE.MeshStandardMaterial({ color: 0x1E2D42, roughness: 0.6 });
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x263852, roughness: 0.7 });
+        desks.forEach((d, idx) => {
+          const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.2), deskMat);
+          top.position.set(d.x, 0.85, d.z);
+          top.castShadow = true;
+          top.receiveShadow = true;
+          scene.add(top);
+
+          // Desk legs
+          [[-1.0, -0.45], [1.0, -0.45], [-1.0, 0.45], [1.0, 0.45]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), chairMat);
+            leg.position.set(d.x + lx, 0.425, d.z + lz);
+            scene.add(leg);
+          });
+
+          // Chair
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.7), chairMat);
+          seat.position.set(d.x, 0.5, d.z + 0.95);
+          scene.add(seat);
+
+          // Warm Lamp
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), new THREE.MeshBasicMaterial({ color: 0xDFC184 }));
+          lamp.position.set(d.x + 0.8, 1.25, d.z - 0.3);
+          scene.add(lamp);
+
+          const pt = new THREE.PointLight(0xDFC184, 0.9, 6);
+          pt.position.set(d.x + 0.8, 1.4, d.z - 0.3);
+          scene.add(pt);
+        });
+
+        // Create Player Avatar
+        playerShirtMat = new THREE.MeshStandardMaterial({ color: state.user.avatar.shirt, roughness: 0.5 });
+        playerHairMat = new THREE.MeshStandardMaterial({ color: state.user.avatar.hair, roughness: 0.7 });
+        playerGroup = buildAvatarMesh(playerShirtMat, playerHairMat);
+        playerGroup.position.set(0, 0, 4.5);
+        scene.add(playerGroup);
+
+        // Create NPC Study Avatars seated at desks 0, 1, 2
+        const npcSpecs = [
+          { x: desks[0].x, z: desks[0].z + 0.85, shirt: 0xA99BE8, hair: 0x2B2118 },
+          { x: desks[1].x, z: desks[1].z + 0.85, shirt: 0x8AC8AC, hair: 0x1A1E2B },
+          { x: desks[2].x, z: desks[2].z + 0.85, shirt: 0xDFC184, hair: 0x4A3728 }
+        ];
+        npcSpecs.forEach(n => {
+          const npc = buildAvatarMesh(
+            new THREE.MeshStandardMaterial({ color: n.shirt }),
+            new THREE.MeshStandardMaterial({ color: n.hair })
+          );
+          npc.position.set(n.x, -0.22, n.z);
+          npc.rotation.y = Math.PI;
+          scene.add(npc);
+          npcAvatars.push(npc);
+        });
+
+        // Pointer drag camera orbit
+        const dom = renderer.domElement;
+        dom.addEventListener('pointerdown', e => { isDragging = true; lastMouseX = e.clientX; });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+        window.addEventListener('pointermove', e => {
+          if (!isDragging) return;
+          camYaw -= (e.clientX - lastMouseX) * 0.006;
+          lastMouseX = e.clientX;
+        });
+
+        animate3D();
+      } catch (err) {
+        use2DMode = true;
+        apply2DModeUI();
+      }
+    }
+
+    function buildAvatarMesh(shirtMat, hairMat) {
+      const g = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xE8C7B0, roughness: 0.6 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.8 });
+
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.65, 0.28), pantsMat);
+      legs.position.y = 0.325;
+      g.add(legs);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.62, 0.32), shirtMat);
+      torso.position.y = 0.96;
+      torso.castShadow = true;
+      g.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), skinMat);
+      head.position.y = 1.52;
+      g.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+      hair.position.y = 1.54;
+      g.add(hair);
+
+      return g;
+    }
+
+    function syncPlayer3DAvatarColors() {
+      if (playerShirtMat) playerShirtMat.color.set(state.user.avatar.shirt);
+      if (playerHairMat) playerHairMat.color.set(state.user.avatar.hair);
+    }
+
+    function toggleSitAtNearestDesk() {
+      if (!playerGroup) return;
+      if (isSitting) {
+        isSitting = false;
+        playerGroup.position.y = 0;
+        document.getElementById('world-seat-status').textContent = 'Standing';
+        document.getElementById('sit-stand-btn').textContent = 'Sit at Desk (E)';
+        return;
+      }
+      // Sit at open desk #3
+      const d = desks[3];
+      playerGroup.position.set(d.x, -0.22, d.z + 0.85);
+      playerGroup.rotation.y = Math.PI;
+      isSitting = true;
+      document.getElementById('world-seat-status').textContent = 'Seated · Focusing';
+      document.getElementById('sit-stand-btn').textContent = 'Stand Up (E)';
+      if (!state.satAtDeskMissionDone) {
+        state.satAtDeskMissionDone = true;
+        state.user.xp += 75;
+        saveState();
+        renderAll();
+        showToast('Mission Complete: Social Scholar (+75 XP)');
+      }
+    }
+
+    function triggerEmote() {
+      waveTimer = 40;
+      showToast('You waved to the study room 👋');
+    }
+
+    function toggle2DFallback() {
+      use2DMode = !use2DMode;
+      apply2DModeUI();
+      if (use2DMode) draw2DFallback();
+    }
+
+    function apply2DModeUI() {
+      document.getElementById('world-canvas-container').style.display = use2DMode ? 'none' : 'block';
+      document.getElementById('world-2d-canvas').style.display = use2DMode ? 'block' : 'none';
+      document.getElementById('toggle-2d-btn').textContent = use2DMode ? '3D Mode' : '2D Mode';
+    }
+
+    function draw2DFallback() {
+      const c = document.getElementById('world-2d-canvas');
+      const rect = c.parentElement.getBoundingClientRect();
+      c.width = rect.width || 700;
+      c.height = rect.height || 460;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#090F1A';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Draw library desks in 2D
+      ctx.strokeStyle = 'rgba(124,199,238,0.25)';
+      ctx.fillStyle = '#172335';
+      const cx = c.width / 2, cy = c.height / 2;
+      desks.forEach((d, i) => {
+        const dx = cx + d.x * 42 - 44, dy = cy + d.z * 42 - 22;
+        ctx.fillRect(dx, dy, 88, 44);
+        ctx.strokeRect(dx, dy, 88, 44);
+        ctx.fillStyle = '#A8B6CA';
+        ctx.font = '12px Chakra Petch';
+        ctx.fillText(i < 3 ? 'Occupied' : 'Open Desk', dx + 14, dy + 26);
+        ctx.fillStyle = '#172335';
+      });
+
+      // Player dot
+      const px = playerGroup ? cx + playerGroup.position.x * 42 : cx;
+      const py = playerGroup ? cy + playerGroup.position.z * 42 : cy + 120;
+      ctx.beginPath();
+      ctx.arc(px, py, 12, 0, Math.PI * 2);
+      ctx.fillStyle = state.user.avatar.shirt;
+      ctx.fill();
+      ctx.fillStyle = '#E6EDF7';
+      ctx.fillText('You', px - 10, py - 18);
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (currentView !== 'world' || use2DMode || !renderer) return;
+
+      const speed = 0.085;
+      if (!isSitting && playerGroup) {
+        let dx = 0, dz = 0;
+        if (keys.w) dz -= 1;
+        if (keys.s) dz += 1;
+        if (keys.a) dx -= 1;
+        if (keys.d) dx += 1;
+
+        if (dx !== 0 || dz !== 0) {
+          const angle = Math.atan2(dx, dz) + camYaw;
+          playerGroup.position.x = Math.max(-8.5, Math.min(8.5, playerGroup.position.x + Math.sin(angle) * speed));
+          playerGroup.position.z = Math.max(-5.8, Math.min(6.5, playerGroup.position.z + Math.cos(angle) * speed));
+          playerGroup.rotation.y = angle;
+          playerGroup.position.y = Math.abs(Math.sin(Date.now() * 0.012)) * 0.08;
+        } else {
+          playerGroup.position.y = 0;
+        }
+      }
+
+      if (waveTimer > 0 && playerGroup) {
+        waveTimer--;
+        playerGroup.rotation.z = Math.sin(waveTimer * 0.4) * 0.12;
+      } else if (playerGroup) {
+        playerGroup.rotation.z = 0;
+      }
+
+      // Smooth third-person camera follow
+      const targetX = playerGroup.position.x + Math.sin(camYaw) * 5.2;
+      const targetZ = playerGroup.position.z + Math.cos(camYaw) * 5.2;
+      camera.position.x += (targetX - camera.position.x) * 0.1;
+      camera.position.z += (targetZ - camera.position.z) * 0.1;
+      camera.position.y = 3.4;
+      camera.lookAt(playerGroup.position.x, 1.2, playerGroup.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    function resizeWorld() {
+      if (use2DMode) { draw2DFallback(); return; }
+      if (!renderer || !camera) return;
+      const container = document.getElementById('world-canvas-container');
+      const w = container.clientWidth, h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+
+    window.addEventListener('resize', resizeWorld);
+
+    // Keyboard Controls
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k in keys) keys[k] = true;
+      if (k === 'e' && currentView === 'world') toggleSitAtNearestDesk();
+    });
+
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      if (k in keys) keys[k] = false;
+    });
+
+    // Mobile Touch D-Pad
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const k = btn.dataset.key;
+      btn.addEventListener('pointerdown', () => { keys[k] = true; });
+      btn.addEventListener('pointerup', () => { keys[k] = false; });
+      btn.addEventListener('pointerleave', () => { keys[k] = false; });
+    });
+
+    /* ============================================================
+       8. INITIALIZE APPLICATION
+       ============================================================ */
+    applyLanguage();
+    renderAll();
+    updateTimerDisplays();
+  </script>
+</body>
+</html>
