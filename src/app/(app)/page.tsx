@@ -93,6 +93,41 @@ export default function HomePage() {
         </>}
       />
 
+      {/* Mobile lead card — active room + live timer (reference-inspired) */}
+      {(() => {
+        const heroRoom = activeRooms.find((r) => r.online > 0) ?? activeRooms[0];
+        const frac = session?.plannedSeconds ? Math.min(1, session.elapsedMs / 1000 / session.plannedSeconds) : 0;
+        return (
+          <div className="m-card mb-4 overflow-hidden lg:hidden">
+            <div className="room-stage !h-[150px]">
+              <div className="room-overlay">
+                <h1 className="room-title">{heroRoom?.name ?? "سالن مطالعه"}</h1>
+                <span className="room-presence">
+                  <span className="presence-dot" />
+                  {fa(heroRoom?.online ?? online.length)} آنلاین
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-dim">{session ? (session.kind === "break" ? "استراحت" : session.intention || "جلسه تمرکز") : "پومودورو · ۲۵ دقیقه"}</p>
+                  {session ? <TimerReadout key={`${session.id}:${session.elapsedMs}:${session.status}`} s={session} /> : <p className="timer-readout ltr">25:00</p>}
+                </div>
+                <span className="relative grid h-12 w-12 shrink-0 place-items-center" aria-hidden="true">
+                  <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90">
+                    <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-line)" strokeWidth="3" />
+                    <circle cx="24" cy="24" r="20" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={125.66} strokeDashoffset={125.66 * (1 - frac)} />
+                  </svg>
+                  <span className="absolute h-1.5 w-1.5 rounded-full bg-accent" />
+                </span>
+              </div>
+              <Link href="/focus" className="cta"><Icon name="play" size={15} />{session ? "بازگشت به جلسه" : "شروع تمرکز"}</Link>
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_348px]">
         {/* Primary column */}
         <div className="min-w-0 space-y-5">
