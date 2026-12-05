@@ -412,30 +412,77 @@
     }
 
     .room-tile {
-      background: var(--surface-elevated);
+      --accent: var(--cyan);
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background-color: var(--surface-elevated);
+      background-image: linear-gradient(
+        158deg,
+        color-mix(in srgb, var(--accent) 16%, transparent) 0%,
+        transparent 52%
+      );
       border: 1px solid var(--line);
       border-radius: var(--radius-tile);
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      text-align: left;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: start;
       cursor: pointer;
-      min-height: 96px;
-      transition: border-color 180ms ease, background 180ms ease, transform 100ms ease;
+      min-height: 106px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      transition: border-color 180ms ease, transform 120ms ease, box-shadow 180ms ease;
+    }
+
+    /* corner light coming from the room's accent color */
+    .room-tile::before {
+      content: "";
+      position: absolute;
+      inset-block-start: -46%;
+      inset-inline-end: -26%;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent) 0%, transparent 70%);
+      opacity: 0.5;
+      z-index: -1;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    /* hairline that lights up on hover */
+    .room-tile::after {
+      content: "";
+      position: absolute;
+      inset-inline: 14px;
+      inset-block-end: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.3;
+      transition: opacity 180ms ease;
     }
 
     .room-tile:hover {
       border-color: var(--line-strong);
-      background: var(--surface-hover);
+      box-shadow: 0 12px 26px rgba(3, 6, 12, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transform: translateY(-1px);
     }
 
-    .room-tile:active {
-      transform: scale(0.97);
+    .room-tile:hover::before { opacity: 0.85; }
+    .room-tile:hover::after { opacity: 0.85; }
+    .room-tile:active { transform: scale(0.975); }
+
+    .tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
 
     .avatar-pair {
-      display: flex;
+      display: inline-flex;
       align-items: center;
     }
 
@@ -444,33 +491,92 @@
       height: 28px;
       border-radius: 50%;
       border: 1.5px solid var(--avatar-ring);
-      background: var(--surface);
+      border-color: color-mix(in srgb, var(--accent) 78%, #FFFFFF 8%);
+      background: linear-gradient(160deg, #1E3350 0%, #121C2B 100%);
       color: var(--ink);
-      font-family: var(--font-tech);
-      font-size: 11px;
+      font-family: var(--font-ui);
+      font-size: 10px;
       font-weight: 600;
+      letter-spacing: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 0 0 2px var(--surface-elevated);
     }
 
     .avatar-dot + .avatar-dot {
-      margin-left: -8px;
-      border-color: var(--cyan);
-      background: #1D314A;
+      margin-left: 0;
+      margin-inline-start: -9px;
+      border-color: var(--line-strong);
+      border-color: color-mix(in srgb, var(--accent) 46%, var(--line-strong));
+      background: linear-gradient(160deg, #1A2C44 0%, #16273B 100%);
+    }
+
+    .tile-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(110, 231, 183, 0.09);
+      border: 1px solid rgba(110, 231, 183, 0.26);
+      color: var(--mint);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 6px var(--mint);
+      animation: livePulse 2.4s ease-in-out infinite;
+    }
+
+    .tile-body {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      min-width: 0;
     }
 
     .tile-name {
-      font-size: 14px;
-      font-weight: 500;
+      display: block;
+      max-width: 100%;
+      font-size: 13.5px;
+      font-weight: 600;
       color: var(--ink);
-      line-height: 1.25;
+      line-height: 1.3;
+      letter-spacing: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .tile-meta {
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px 2px 7px;
+      border-radius: 999px;
+      background: rgba(9, 15, 26, 0.5);
+      border: 1px solid var(--line);
       color: var(--ink-muted);
-      margin-top: 2px;
+      font-family: var(--font-tech);
+      font-size: 11px;
+      line-height: 1.6;
+      letter-spacing: 0.01em;
+    }
+
+    .tile-meta svg { opacity: 0.75; }
+
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
     }
 
     /* Today's Focus Strip */
@@ -697,26 +803,32 @@
         </div>
 
         <div class="rooms-grid">
-          <button class="room-tile" type="button" data-room="گروه ریاضی" data-min="25">
-            <div class="avatar-pair" aria-hidden="true">
-              <span class="avatar-dot">ا.ر</span>
-              <span class="avatar-dot">س.ن</span>
-            </div>
-            <div>
-              <div class="tile-name">گروه ریاضی</div>
-              <div class="tile-meta">25 دقیقه</div>
-            </div>
+          <button class="room-tile" type="button" data-room="گروه ریاضی" data-min="25" style="--accent: #7CC7EE;">
+            <span class="tile-top">
+              <span class="avatar-pair" aria-hidden="true">
+                <span class="avatar-dot">ا.ر</span>
+                <span class="avatar-dot">س.ن</span>
+              </span>
+              <span class="tile-live"><span class="live-dot" aria-hidden="true"></span>زنده</span>
+            </span>
+            <span class="tile-body">
+              <span class="tile-name">گروه ریاضی</span>
+              <span class="tile-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>25 دقیقه</span>
+            </span>
           </button>
 
-          <button class="room-tile" type="button" data-room="مطالعه بی‌صدا" data-min="50">
-            <div class="avatar-pair" aria-hidden="true">
-              <span class="avatar-dot">م.ک</span>
-              <span class="avatar-dot">ا.ل</span>
-            </div>
-            <div>
-              <div class="tile-name">مطالعه بی‌صدا</div>
-              <div class="tile-meta">50 دقیقه</div>
-            </div>
+          <button class="room-tile" type="button" data-room="مطالعه بی‌صدا" data-min="50" style="--accent: #A99BE8;">
+            <span class="tile-top">
+              <span class="avatar-pair" aria-hidden="true">
+                <span class="avatar-dot">م.ک</span>
+                <span class="avatar-dot">ا.ل</span>
+              </span>
+              <span class="tile-live"><span class="live-dot" aria-hidden="true"></span>زنده</span>
+            </span>
+            <span class="tile-body">
+              <span class="tile-name">مطالعه بی‌صدا</span>
+              <span class="tile-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>50 دقیقه</span>
+            </span>
           </button>
         </div>
       </section>
